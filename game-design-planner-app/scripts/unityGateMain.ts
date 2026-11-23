@@ -10,6 +10,7 @@ import {
   overallOf,
   packagesOf,
   parseNUnit,
+  readinessCheck,
   renderMarkdown,
   uncaret,
   unityOutcome,
@@ -238,6 +239,16 @@ async function gateEditor(e: EditorRun, c: Ctx) {
   await step('coverage', 'Extended gate: evidence per chosen system', ['playmode'], async () => {
     const cov = coverageFromLogs(logs, c.systems)
     return { status: cov.every((x) => x.ok) ? 'passed' : 'failed', detail: cov.map((x) => `${x.ok ? '✓' : '✗'} ${x.system}${x.ok ? '' : ` (${x.why})`}`).join('; ') || 'no system chosen' }
+  })
+  // 12c. Readiness (phase 23): the bridge's report after the tests, read by the planner.
+  await step('readiness', 'Readiness from the engine report (generated, wired, compiled, tested)', ['playmode', 'coverage'], async () => {
+    const rep = await method('report', 'HoHPlanner.Bridge.Editor.PlannerCI.Report')
+    if (rep.status !== 'passed') return { status: rep.status, detail: rep.detail, log: rep.log }
+    const text = read(`${P}/Assets/HoHPlanner/hoh-engine-report.json`)
+    if (!text) return { status: 'failed', detail: 'no hoh-engine-report.json', log: rep.log }
+    fs.copyFileSync(`${P}/Assets/HoHPlanner/hoh-engine-report.json`, `${logs}/hoh-engine-report.json`)
+    const r = readinessCheck(read(`${c.work}/plan.hohplan.json`), text)
+    return { status: r.ok ? 'passed' : 'failed', detail: r.detail, log: rep.log }
   })
   // 13. Unchanged re-import: nothing written, the scene up to date.
   await step('reimport', 'Unchanged re-import (no writes, scene up to date)', ['scene'], async () => {

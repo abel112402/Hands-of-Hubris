@@ -3,6 +3,7 @@ import { CAPABILITIES, PROTOTYPE_DOC, PROTOTYPE_SECTION, prototypeReport, type F
 import type { EngineId } from '../../core/engine/adapter'
 import type { EngineIssue } from '../../core/engine/ir'
 import { getModule, getSections } from '../../core/modules/registry'
+import { readiness, type Verdict } from '../../core/engine/readiness'
 import type { Project } from '../../core/model/types'
 import { useStore } from '../../core/store/store'
 import { countOf } from '../../core/text'
@@ -84,8 +85,29 @@ function Problems({ project, title, issues, tone }: { project: Project; title: s
   )
 }
 
+/** Opens and shows the readiness to-do list (ReadinessPanel). */
+export function openTodo() {
+  const el = document.getElementById('readiness-todo') as HTMLDetailsElement | null
+  if (!el) return
+  el.open = true
+  el.scrollIntoView?.({ block: 'start' })
+}
+
+/** The status line's mark per readiness verdict (phase 23): playable only once the engine showed it on this version. */
+const VERDICT: Record<Verdict, { icon: string; title: string; ok: boolean }> = {
+  notWanted: { icon: '', title: '', ok: false },
+  notPlayable: { icon: '✗', title: 'Not playable yet', ok: false },
+  unchecked: { icon: '◌', title: 'Playable in the plan', ok: false },
+  stale: { icon: '◌', title: 'Playable in the plan', ok: false },
+  failing: { icon: '✗', title: 'Not playable', ok: false },
+  playable: { icon: '✓', title: 'Playable', ok: true },
+  ready: { icon: '✓', title: 'Ready', ok: true },
+}
+
 export function PrototypePanel({ project, engine, placeholders }: { project: Project; engine: EngineId; placeholders: number }) {
   const r = prototypeReport(project, engine)
+  const ready = r.wanted && r.playable ? readiness(project, engine) : undefined
+  const v = VERDICT[ready?.verdict ?? 'notPlayable']
   const chosen = new Set(r.profile.systems)
   const blocking = r.issues.filter((i) => i.level === 'error')
   const frames = r.issues.filter((i) => i.code === 'proto.frameOnly')
@@ -99,10 +121,11 @@ export function PrototypePanel({ project, engine, placeholders }: { project: Pro
           export can make playable and what is missing. Nothing is guessed from the genre or the controls text.
         </p>
       ) : (
-        <p role="status" className={r.playable ? '' : 'engine-note'}>
-          <span aria-hidden="true">{r.playable ? '✓ ' : '✗ '}</span>
-          <strong>{r.playable ? 'Playable' : 'Not playable yet'}</strong>
+        <p role="status" className={v.ok ? '' : 'engine-note'}>
+          <span aria-hidden="true">{v.icon} </span>
+          <strong>{v.title}</strong>
           {!r.playable && ` — ${countOf(blocking.length, 'blocking problem')}, ${countOf(r.systems.filter((s) => s.level === 'frame').length, 'system')} only a frame.`}
+          {ready && <> — {ready.summary.replace(/^[^—:]*(—|:) /, '')} <button className="link" onClick={openTodo}>Open the to-do list</button></>}
         </p>
       )}
       <div className="row" style={{ margin: 0, flexWrap: 'wrap' }}>

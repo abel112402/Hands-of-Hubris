@@ -5,6 +5,7 @@ import { getAdapter } from '../../core/engine/adapters'
 import { buildBundle } from '../../core/engine/bundle'
 import { matchField, sourceFields, type EngineIR, type EngineIssue, type IssueLevel } from '../../core/engine/ir'
 import { PrototypePanel } from './prototypePanel'
+import { ReadinessPanel } from './readinessPanel'
 import { ENGINE_TARGETS, engineFromStack, engineTarget } from '../../core/engine/target'
 import type { Entity } from '../../core/model/types'
 import { countOf } from '../../core/text'
@@ -95,6 +96,7 @@ export function EngineExportView({ items, onSelect, patch }: ViewProps) {
         )}
       </section>
       <PrototypePanel project={project} engine={target.id} placeholders={placeholderRecords(bundle.ir)} />
+      <ReadinessPanel project={project} engine={target.id} />
       <EngineStatusPanel />
       <StatusSuggestionsPanel />
       <FieldMapping schemas={items} issues={bundle.issues} patch={patch} />

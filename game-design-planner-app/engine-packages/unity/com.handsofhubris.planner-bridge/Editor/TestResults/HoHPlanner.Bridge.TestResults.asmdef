@@ -1,0 +1,14 @@
+{
+  "name": "HoHPlanner.Bridge.TestResults",
+  "rootNamespace": "HoHPlanner.Bridge.Editor",
+  "references": ["HoHPlanner.Bridge.Editor", "UnityEditor.TestRunner", "UnityEngine.TestRunner"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": ["Newtonsoft.Json.dll", "nunit.framework.dll"],
+  "autoReferenced": false,
+  "defineConstraints": ["HOH_TEST_FRAMEWORK"],
+  "versionDefines": [{ "name": "com.unity.test-framework", "expression": "1.1.0", "define": "HOH_TEST_FRAMEWORK" }],
+  "noEngineReferences": false
+}

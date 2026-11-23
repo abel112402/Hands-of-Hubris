@@ -27,6 +27,8 @@ namespace HoHPlanner.Bridge.Editor
         public string Backup;
         public readonly List<string> Errors = new List<string>();
         public readonly List<string> Notes = new List<string>();
+        /// <summary>The chosen systems whose runtime components are in the built scene (phase 23: “wired”).</summary>
+        public readonly List<string> Wired = new List<string>();
 
         public bool Ok => Errors.Count == 0 && !Conflict;
 
@@ -64,12 +66,13 @@ namespace HoHPlanner.Bridge.Editor
         public const string Label = "PlannerPrototype";
         public const string StateFile = ".prototype.json";
         /// <summary>Raised when what the builder makes changes, so an older build counts as out of date.</summary>
-        public const int GeneratorVersion = 12;
+        public const int GeneratorVersion = 13;
 
         private const string UrpLit = "Universal Render Pipeline/Lit";
 
         static PlannerPrototypeScene()
         {
+            PlannerReport.Prototype = ReportPart;
             PlannerImporter.AfterRecords += (root, manifest, result) =>
             {
                 var stale = Status(root);
@@ -410,6 +413,7 @@ namespace HoHPlanner.Bridge.Editor
             public string fingerprint;
             public string scene;
             public string sceneHash;
+            public string[] wired;
         }
 
         private static string Dir(string root) => $"{root}/{Folder}";
@@ -569,7 +573,7 @@ namespace HoHPlanner.Bridge.Editor
 
             var asset = AssetDatabase.LoadMainAssetAtPath(path);
             if (asset != null) AssetDatabase.SetLabels(asset, new[] { Label });
-            File.WriteAllText($"{Dir(root)}/{StateFile}", JsonConvert.SerializeObject(new State { generator = GeneratorVersion, fingerprint = fingerprint, scene = path, sceneHash = FileHash(path) }, Formatting.Indented));
+            File.WriteAllText($"{Dir(root)}/{StateFile}", JsonConvert.SerializeObject(new State { generator = GeneratorVersion, fingerprint = fingerprint, scene = path, sceneHash = FileHash(path), wired = r.Wired.ToArray() }, Formatting.Indented));
             r.Built = true;
 
             var others = AssetDatabase.FindAssets("t:Scene").Select(AssetDatabase.GUIDToAssetPath)
@@ -1002,7 +1006,59 @@ namespace HoHPlanner.Bridge.Editor
             }
             else if (inventory != null) r.Notes.Add("The plan has no HUD screen (UI / UX › Screens, kind HUD), so nothing shows the inventory.");
 
+            r.Wired.AddRange(WiredSystems(scene, p.Gameplay));
             if (!EditorSceneManager.SaveScene(scene, path)) r.Errors.Add($"Could not save {path}.");
+        }
+
+        /// <summary>
+        /// The runtime components a chosen system needs in the scene to run (plans/UNITY_PLAYABLE_GAME_GENERATION_PLAN.md,
+        /// phase 23). A system counts as wired only when every one of them is in the built scene.
+        /// </summary>
+        public static readonly IReadOnlyDictionary<string, string[]> Wiring = new Dictionary<string, string[]>
+        {
+            ["movement"] = new[] { "PlannerPlayer", "PlannerMovement" },
+            ["interaction"] = new[] { "PlannerInteractor" },
+            ["inventory"] = new[] { "PlannerInventory" },
+            ["quests"] = new[] { "PlannerQuests" },
+            ["saveLoad"] = new[] { "PlannerGameState", "PlannerQuickSave" },
+            ["crafting"] = new[] { "PlannerCrafting" },
+            ["combat"] = new[] { "PlannerCombat" },
+            ["dialogue"] = new[] { "PlannerDialogue" },
+            ["progression"] = new[] { "PlannerProgression" },
+            ["trade"] = new[] { "PlannerTrade" },
+            ["time"] = new[] { "PlannerClock" },
+        };
+
+        private static IEnumerable<string> WiredSystems(UnityEngine.SceneManagement.Scene scene, JObject gameplay)
+        {
+            var present = new HashSet<string>(scene.GetRootGameObjects().SelectMany(go => go.GetComponentsInChildren<MonoBehaviour>(true)).Where(c => c != null).Select(c => c.GetType().Name));
+            var chosen = (gameplay["systems"] as JArray)?.Select(x => (string)x).Where(x => x != null) ?? Enumerable.Empty<string>();
+            return chosen.Where(sys => Wiring.TryGetValue(sys, out var needs) && needs.All(present.Contains)).OrderBy(x => x, StringComparer.Ordinal);
+        }
+
+        /// <summary>
+        /// The prototype part of hoh-engine-report.json: the scene, whether it is built from the current export, and
+        /// which chosen systems are wired into it (as of its last build).
+        /// </summary>
+        public static JObject ReportPart(string root)
+        {
+            var r = new PrototypeResult();
+            Plan p;
+            try
+            {
+                p = Read(root, r);
+            }
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is FormatException || e is InvalidCastException)
+            {
+                return null;
+            }
+            if (p == null) return r.Errors.Count > 0 ? new JObject { ["scene"] = "", ["upToDate"] = false, ["wired"] = new JArray(), ["note"] = r.Errors[0] } : null;
+            var state = ReadState(root);
+            var path = ScenePath(root, p);
+            var stale = Status(root);
+            var o = new JObject { ["scene"] = path, ["upToDate"] = stale == null, ["wired"] = new JArray(stale == null && state?.wired != null ? state.wired : new string[0]) };
+            if (stale != null) o["note"] = stale;
+            return o;
         }
 
         /// <summary>Prototype/UI/PanelSettings.asset with Unity's default runtime theme: made once, then yours.</summary>

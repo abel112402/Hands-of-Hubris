@@ -42,7 +42,8 @@ describe('Godot planner addon', () => {
     expect(report).toContain(`"format": "${REPORT_FORMAT}"`)
     expect(report).toContain(`"v": ${REPORT_VERSION}`)
     expect(report).toContain('"engine": "godot"')
-    for (const key of Object.keys(reportSchema.shape)) expect(report, key).toContain(`"${key}":`)
+    // compiled, tests and prototype are the readiness of a playable prototype (phase 23): optional, Unity only so far.
+    for (const key of Object.keys(reportSchema.shape).filter((k) => !['compiled', 'tests', 'prototype'].includes(k))) expect(report, key).toContain(`"${key}":`)
     for (const key of ['plannerId', 'schema', 'key', 'status', 'assetPath', 'issues']) expect(report).toContain(`"${key}"`)
     for (const key of ['name', 'file', 'todo', 'methods']) expect(report).toContain(`"${key}"`)
   })

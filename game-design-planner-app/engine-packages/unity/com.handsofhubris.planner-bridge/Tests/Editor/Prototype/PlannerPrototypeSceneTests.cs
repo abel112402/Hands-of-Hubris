@@ -141,9 +141,16 @@ namespace HoHPlanner.Bridge.Tests
             Assert.IsTrue(again.UpToDate, again.ToString());
             Assert.AreEqual(text, File.ReadAllText(Scene));
             Assert.IsNull(PlannerPrototypeScene.Status(Root));
+            // Readiness (phase 23): the report part says the scene is built from this export, and what it wires.
+            var part = PlannerPrototypeScene.ReportPart(Root);
+            Assert.IsTrue((bool)part["upToDate"], part.ToString());
+            CollectionAssert.Contains(part["wired"].Select(x => (string)x).ToList(), "movement", part.ToString());
 
             Export(0.2);
             StringAssert.Contains("out of date", PlannerPrototypeScene.Status(Root));
+            var stale = PlannerPrototypeScene.ReportPart(Root);
+            Assert.IsFalse((bool)stale["upToDate"]);
+            Assert.AreEqual(0, ((Newtonsoft.Json.Linq.JArray)stale["wired"]).Count, "an out of date scene wires nothing that counts");
             var changed = PlannerPrototypeScene.Build(Root);
             Assert.IsTrue(changed.Built, changed.ToString());
             Assert.AreEqual(sceneGuid, AssetDatabase.AssetPathToGUID(Scene));

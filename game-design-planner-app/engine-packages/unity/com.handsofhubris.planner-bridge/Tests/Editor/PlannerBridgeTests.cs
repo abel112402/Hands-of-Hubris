@@ -267,6 +267,33 @@ namespace HoHPlanner.Bridge.Tests
             Assert.AreEqual("missing", (string)classes["c2"]["status"]);
             Assert.AreEqual("implemented", (string)classes["c3"]["status"]);
             Assert.IsTrue(File.Exists(PlannerReport.Write(Root)));
+            // Readiness (phase 23): whether the scripts compile, and the last test results.
+            Assert.AreEqual(JTokenType.Boolean, report["compiled"].Type);
+            Assert.AreEqual(JTokenType.Array, report["tests"].Type);
+        }
+
+        [Test]
+        public void TheTestLogKeepsTheNewestResultPerTestWithTheExportItRanOn()
+        {
+            var log = Path.Combine(Path.GetTempPath(), $"hoh-test-log-{System.Guid.NewGuid():N}.json");
+            try
+            {
+                PlannerTestLog.Record(new[] { new PlannerTestLog.Entry { name = "A.T1", result = "passed" }, new PlannerTestLog.Entry { name = "A.T2", result = "failed", message = new string('x', 500) } }, new System.DateTime(2026, 11, 22, 0, 0, 0, System.DateTimeKind.Utc), Root, log);
+                PlannerTestLog.Record(new[] { new PlannerTestLog.Entry { name = "A.T2", result = "passed" } }, new System.DateTime(2026, 11, 23, 0, 0, 0, System.DateTimeKind.Utc), Root, log);
+                var all = PlannerTestLog.Load(log).ToDictionary(e => e.name);
+                Assert.AreEqual("passed", all["A.T1"].result);
+                StringAssert.StartsWith("2026-11-22", all["A.T1"].at);
+                Assert.AreEqual("passed", all["A.T2"].result);
+                StringAssert.StartsWith("2026-11-23", all["A.T2"].at);
+                Assert.AreEqual("", all["A.T1"].irHash, "no export in the test folder: no hash");
+                var json = PlannerTestLog.ToReport(all.Values);
+                Assert.AreEqual(2, json.Count);
+                Assert.IsNull(json.First(x => (string)x["name"] == "A.T2")["message"]);
+            }
+            finally
+            {
+                if (File.Exists(log)) File.Delete(log);
+            }
         }
 
         [Test]

@@ -1370,6 +1370,51 @@ Minden fázis önálló, tesztelhető változásként szállítandó. A megadott
 - Plannerből nyitható teendőlista mutassa az érintett elem forrását, okát, javítását és az utolsó ellenőrzött verziót. A státusz ne írja át automatikusan a terv tartalmát.
 - **Kész, ha:** egy szándékosan hiányos és egy teszten elbukó projekt nem kap játszható/kész jelzést; az elavult riport felismerhető.
 
+**Állapot (2026-11-23): kész.** Két esetben nem jelenik meg „játszható” vagy „kész” jelzés: ha a terv szándékosan hiányos, és ha egy teszt elbukik. Fordítási hiba esetén sem. Az elavult riport felismerhető: ha a riport más exportból készült, vagy nem tudni, melyikből, a jelzés „elavult” lesz. Mindezt TS-tesztek és a valódi Unity-gate igazolja.
+
+- **Öt külön lépcső rendszerenként** ([`readiness.ts`](../src/core/engine/readiness.ts)):
+  - **generált:** a terv szerint fut, és a tervben nincs hiány;
+  - **összekötött:** a rendszer runtime-komponensei benne vannak a jelenlegi exportból épült prototípus-scene-ben;
+  - **fordított;**
+  - **automatikusan tesztelt:** a rendszer generált scene-tesztjei ezen az exporton futottak és átmentek;
+  - **ember által ellenőrzött.**
+
+  Mindegyik állapota igen, nem, régebbi verzión vagy ismeretlen, okkal együtt. Az ítélet lehetséges értékei:
+  - *nem játszható (a terv blokkolja)*;
+  - *nem ellenőrzött*;
+  - *elavult*;
+  - *bukik*;
+  - *játszható*: minden választott rendszer összekötött, fordított és tesztelt ezen a verzión;
+  - *kész*: és ember is ellenőrizte.
+- **Külön listák:** placeholder (art nélküli rekord), keret (csak keretes rendszer, TODO-s osztály), hiány (a terv blokkoló hibái, a motorban hiányos vagy hiányzó rekordok), sikertelen teszt (üzenettel, a rendszerével és az utolsó sikeres verzióval).
+- **Unity-oldal (bridge):**
+  - **fordítás:** a `hoh-engine-report.json` új mezője, a `compiled`, a fordítás állapotát mutatja;
+  - **tesztek:** a `tests` mező minden teszt utolsó eredményét tartalmazza, a futás idejével és az export ir-hash-ével. Az új `PlannerTestResults` a Test Runner API-n keresztül minden futást rögzít (a Test Runner ablakból és `-runTests` alatt is) a `Library/HoHPlanner/test-results.json` fájlba. Külön asmdef-ben van, és csak akkor fordul, ha a Unity Test Framework telepítve van;
+  - **prototípus-scene:** a `prototype` mező szerepel a riportban. A scene-építő a mentés előtt összegyűjti, mely választott rendszerek komponensei kerültek ténylegesen a scene-be. Az elavult scene semmit nem köt össze, ami számítana. A `GeneratorVersion` 13 lett, hogy a régi scene újraépüljön;
+  - **új CI-belépési pont:** a `PlannerCI.Report` csak a riportot írja, és a tesztek után kell futtatni.
+  - A riport formátuma v1 maradt. Az új mezők opcionálisak, a régebbi bridge riportja „ismeretlen” állapotot ad, nem „játszhatót”.
+- **„Utolsó ellenőrzött verzió”:** a riport rendszerenként megőrzi azt a legutóbbi exportot és időpontot, amelyen az összes teszt átment (`lastPassed`), és ez a következő riportokon át is megmarad. Ha egy későbbi futás bukik, a teendő mutatja, mikor és melyik exporton ment át utoljára. A kézi ellenőrzés is verzióval tárolódik, és a terv változása után „régebbi verzión” lesz.
+- **Planner-felület** (*Engine export*):
+  - **státuszsor:** a *Playable prototype* státuszsora már a készültséget mutatja. A „Playable” jelzés csak akkor jelenik meg, ha a motor ezen a verzión igazolta. Ha a terv rendben van, de nincs ilyen igazolás, a felirat *Playable in the plan — …*; bukó tesztnél *Not playable — 1 test fails in the engine*;
+  - **új *Readiness* panel:** táblázat rendszer × lépcső bontásban, egy „Last passed” oszloppal és a négy külön darabszámmal;
+  - **teendőlista:** a státuszsor *Open the to-do list* gombja nyitja meg. Minden tétel mutatja a forrást, az okot, a javítást, a tervbeli hely linkjét és az utolsó ellenőrzött verziót, a legsúlyosabb tétellel kezdve;
+  - ***Checked by hand* jelölő:** egyetlen visszavonható lépés, és csak a `meta.engine.verified` változik.
+- **A státusz nem írja át a tervet:** csak számol a tervből és a tárolt riportból; teszt ellenőrzi, hogy a dokumentumok bájtra azonosak maradnak.
+- **Unity-gate:**
+  - **új lépés:** *Readiness from the engine report*. A tesztek után megírja a riportot, a planner saját `readiness()`-e értékeli, és mindegyik választott rendszernek generáltnak, összekötöttnek, fordítottnak és teszteltnek kell lennie. Ugyanez a riport egy bukó teszttel „bukik”, megváltozott tervvel „elavult” kell, hogy legyen;
+  - **közös evidencia:** az `EVIDENCE` lista a [`evidence.ts`](../src/core/engine/evidence.ts) fájlba került, így a gate és a planner ugyanazt használja.
+- **Ellenőrzés:**
+  - új [`tests/readiness.test.ts`](../tests/readiness.test.ts) (11 teszt): hiányos terv, riport nélkül, minden átmegy, majd kézzel ellenőrizve, bukó teszt az utolsó sikeres verzióval, fordítási hiba, nem bekötött vagy régi scene, elavult riport, ir-hash nélküli és régi bridge-riport, külön listák, riportmezők és korlátok, a gate lépése;
+  - új [`tests/readinessUi.test.tsx`](../tests/readinessUi.test.tsx) (2 teszt);
+  - a Godot-addon tesztje az opcionális mezőket kihagyja;
+  - bridge-tesztek: tesztnapló, riportmezők, a scene riportrésze friss és elavult állapotban;
+  - **teljes TS-kör: 1527/1527 zöld**; a typecheck és a lint is zöld;
+  - **Unity-gate: PASSED**. Unity 6-on PlayMode 96/96 és EditMode 66/67 (1 kihagyva), mind a 11 rendszer lefedett, az új readiness-lépés eredménye *verdict playable*; egy bukó teszttel *failing*, megváltozott tervvel *stale*; 19 teendő, ebből 11 kézi ellenőrzés és 4 placeholder. A 2022.3 fordít, EditMode 66/67. **Valódi bizonyíték is van:** az első gate-futásban az egyik új bridge-teszt hibás volt (export nélküli mappában importált). A Unity a bukást rögzítette, a riport továbbította, a planner pedig *failing* ítéletet adott. A tesztet javítottam, a második futás zöld.
+- **Nem része, nyitott:**
+  - a Godot- és az Unreal-addon nem írja az új mezőket, mert ezekre a motorokra még nincs játszható prototípus;
+  - a kézi ellenőrzés rendszerenként történik, nem lépésenként;
+  - a teszteredmények projektenként a `Library` mappában vannak, ezért nem kerülnek verziókezelésbe, és gépenként külön gyűlnek.
+
 ### 24. Minőség, kompatibilitás és kiadható alap — függőség: 17, 21, 23
 
 - Vizsgáljuk az eszközön futó buildet, teljesítményt, memóriahasználatot, inputot, UI-t és mentési kompatibilitást. Teljesítménycélok a terv célplatformján legyenek mérve, a meglévő `PlannerBudgets` mérésre és a riport büdzséire építve.

@@ -93,6 +93,24 @@ namespace HoHPlanner.Bridge.Editor
             EditorApplication.Exit(errors > 0 ? 1 : 0);
         }
 
+        /// <summary>
+        /// -executeMethod HoHPlanner.Bridge.Editor.PlannerCI.Report: writes hoh-engine-report.json only (after tests ran,
+        /// so it carries their results). Exit code 0, or 2 when there is no planner export in the project.
+        /// </summary>
+        public static void Report()
+        {
+            try
+            {
+                Debug.Log($"[Planner bridge] Report for the planner: {PlannerReport.Write()}");
+                EditorApplication.Exit(0);
+            }
+            catch (PlannerImportException e)
+            {
+                Debug.LogError($"[Planner bridge] {e.Message}");
+                EditorApplication.Exit(2);
+            }
+        }
+
         /// <summary>-executeMethod HoHPlanner.Bridge.Editor.PlannerCI.Greybox: a walkable greybox scene per location map (Greybox/). Exit code 0, or 1 when a map could not be built.</summary>
         public static void Greybox()
         {

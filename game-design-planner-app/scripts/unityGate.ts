@@ -4,6 +4,9 @@ import { runCli } from './engineCli'
 import { buildBundle } from '../src/core/engine/bundle'
 import { prototypeProfile } from '../src/core/engine/capabilities'
 import { PROTOTYPE_SYSTEMS, type PrototypeSystem } from '../src/modules/technical'
+import { EVIDENCE, SCENE_TESTS } from '../src/core/engine/evidence'
+import { applyReport, parseReport } from '../src/core/engine/report'
+import { readiness, STAGES } from '../src/core/engine/readiness'
 import type { NodeFs } from './nodeFolder'
 
 /**
@@ -132,28 +135,8 @@ export const BREAKS: Record<string, { what: string; fails: string; apply: (p: Pr
   },
 }
 
-/**
- * The evidence each chosen system needs in the extended gate: generated scene tests (PlannerPrototypeSceneTests) and
- * checks of the built player's self-test (by name prefix). A system is covered when at least one of its tests and (when
- * the player ran) one of its self-test checks passed, and none of them failed.
- */
-export const EVIDENCE: Record<PrototypeSystem, { tests: string[]; self: string[] }> = {
-  movement: { tests: ['ThePlayerWalksWithThePlannedKeys', 'StartsWithNothingMissing', 'TravelsThroughEveryPassageAndBack'], self: ['runtime runs', 'passage to '] },
-  interaction: { tests: ['PicksUpThePlannedItemOnceWithTheInteractKey'], self: ['pickup '] },
-  inventory: { tests: ['PickingUpFillsTheInventoryAndTheHud'], self: ['pickup '] },
-  quests: { tests: ['TheQuestCompletesOnlyByPlayingAndRewardsOnce'], self: ['quest '] },
-  saveLoad: { tests: ['TheSliceIsTheSameAfterSavingAndLoadingIntoAFreshGame', 'TheQuickSaveAndLoadKeysWorkWhilePlaying', 'TheFightIsTheSameAfterSavingAndLoading', 'TheConversationIsTheSameAfterSavingAndLoading', 'SavingInAnotherLocationLoadsThere', 'TheEconomyIsTheSameAfterSavingAndLoading'], self: ['save and load'] },
-  crafting: { tests: ['CraftsExactlyAndNeverConsumesInPart'], self: ['craft '] },
-  combat: { tests: ['TheEncounterPlaysAsPlanned', 'ADefeatedPlayerIsBackAtTheStart', 'TheEnemyPatrolsSeesChasesAndGoesBack', 'TheLevelHasANavigationMesh'], self: ['fight ', 'behaviour ', 'navigation mesh'] },
-  dialogue: { tests: ['TalkingToTheNpcMakesThePlannedChoiceOnce'], self: ['talk to '] },
-  progression: { tests: ['XpFromPlayingRaisesTheLevel'], self: ['progression'] },
-  trade: { tests: ['TheMerchantBuysAndSellsAtThePlannedPrices'], self: ['trade '] },
-  time: { tests: ['TheClockRunsAtThePlannedDayLength'], self: ['day and night'] },
-  // Not supported yet: a plan that chooses it does not export with --strict.
-  settlement: { tests: [], self: [] },
-}
-
-const SCENE_TESTS = 'PlannerPrototypeSceneTests.'
+/** The evidence per system (core/engine/evidence): shared with the planner's readiness. */
+export { EVIDENCE }
 
 export function coverageOf(systems: string[], playmode: NUnitResult | null, self: { name: string; passed: boolean }[] | null): Coverage[] {
   return systems.map((system) => {
@@ -236,6 +219,36 @@ export function withChangedValue(p: Project): { project: Project; expect: string
   const speed = (typeof controls.moveSpeed === 'number' ? controls.moveSpeed : 4) + 1
   controls.moveSpeed = speed
   return { project: p, expect: `MoveSpeed = ${Number.isInteger(speed) ? speed.toFixed(1) : String(speed)}f;` }
+}
+
+/**
+ * Phase 23: the planner's readiness from the engine's own report (written after the tests): every chosen system must
+ * be generated, wired, compiled and tested on this export (“playable”; checked by hand is a person's step). It also
+ * checks that the same report with one failing test is not playable, and that a changed plan makes it out of date.
+ */
+export function readinessCheck(planText: string, reportText: string): { ok: boolean; detail: string } {
+  const load = (change?: (p: Project) => void) => {
+    const { project } = deserializeProject(planText)
+    change?.(project)
+    return project
+  }
+  const judge = (p: Project, text: string) => {
+    applyReport(p, parseReport(text, p).report, '2026-01-01T00:00:00.000Z')
+    return readiness(p, 'unity')
+  }
+  const r = judge(load(), reportText)
+  const stagesOk = r.systems.every((s) => STAGES.filter((x) => x !== 'verified').every((x) => s.stages[x].state === 'yes'))
+  const json = JSON.parse(reportText) as { tests?: { name: string; result: string }[] }
+  const one = json.tests?.find((t) => t.result === 'passed' && t.name.includes(SCENE_TESTS))
+  if (one) one.result = 'failed'
+  const failing = one ? judge(load(), JSON.stringify(json)).verdict : 'no test to fail'
+  const stale = judge(load((p) => void withChangedValue(p)), reportText).verdict
+  const notReady = r.systems.filter((s) => STAGES.some((x) => x !== 'verified' && s.stages[x].state !== 'yes')).map((s) => `${s.id} (${STAGES.filter((x) => s.stages[x].state !== 'yes' && x !== 'verified').map((x) => `${x}: ${s.stages[x].why ?? s.stages[x].state}`).join(', ')})`)
+  const ok = r.verdict === 'playable' && stagesOk && failing === 'failing' && stale === 'stale'
+  return {
+    ok,
+    detail: [`verdict ${r.verdict}`, notReady.length ? `not shown: ${notReady.join('; ')}` : `${r.systems.length} systems wired, compiled and tested`, `one failing test → ${failing}`, `changed plan → ${stale}`, `${r.todo.length} to-do (${r.todo.filter((t) => t.kind === 'unverified').length} to check by hand, ${r.placeholders.length} placeholders)`].join('; '),
+  }
 }
 
 /** The report as Markdown, for a CI summary or a pull request. */

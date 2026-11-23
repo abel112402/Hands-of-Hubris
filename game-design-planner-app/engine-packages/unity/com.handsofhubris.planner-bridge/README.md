@@ -49,6 +49,8 @@ In the planner's *Engine export* view, *Link engine folder…* and pick the Unit
 
 After every import and validation the package writes `hoh-engine-report.json` next to the export (also *Tools ▸ Game Design Planner ▸ Write report for the planner*). It lists every record of the plan as done, incomplete (with the reason, e.g. “icon: required, but empty.”), missing or removed, and every class of the class diagram as written, with TODO method bodies left, or missing. In the planner: *Save ▾ › Import engine report…*. The planner then marks each entry, shows the state per schema in *Data schemas › Engine export*, the class state on the class diagram, and gives hints. The report never changes the plan itself.
 
+**Readiness** (for a playable prototype): the report also says whether the scripts compile now (`compiled`), the last result of every test of the project (`tests`: each with when it ran and the export it ran on — recorded by the package whenever tests run, in the Test Runner window or with `-runTests`, into `Library/HoHPlanner/test-results.json`; needs the Unity Test Framework) and the prototype scene (`prototype`: built from the current export or not, and which chosen systems' components are in it). The planner's *Engine export › Readiness* keeps generated, wired, compiled, tested automatically and checked by a person apart, per system and per version; a failing test, a compile error or a report from an older export never reads as playable. Its to-do list gives each item's source, reason, fix and the last version it was checked on. After a manual playtest, tick *Checked by hand* there: it is kept with the export you checked, and the only thing the panel stores. `-executeMethod HoHPlanner.Bridge.Editor.PlannerCI.Report` writes the report alone (after the tests).
+
 *Tools ▸ Game Design Planner ▸ Validate* checks that every record has its asset, every required field is filled (most often: the icon or prefab still has to be assigned) and that nothing points at a removed record. The Inspector of a record shows which values come from the planner.
 
 ### Live link with the planner
@@ -188,6 +190,8 @@ It writes `gate-report.json` and `gate-report.md` (Unity version, packages, each
 **Real art**: a step names a real sprite and a text file in the plan for two items' icons, and checks in the report that the first is real art (and stays so after a re-import), the second is incompatible, and the others are still placeholders.
 
 **Extended gate** (every chosen system, not only the slice): a step checks that each system the plan chose has passing evidence of its own — a generated scene test in PlayMode and a check of the built player's self-test (e.g. Combat: `TheEncounterPlaysAsPlanned` and “fight …”; NPC dialogue: `TalkingToTheNpcMakesThePlannedChoiceOnce` and “talk to …”). A test of another system never counts. `--without crafting,combat,dialogue` turns systems off before the export, to show the rest still works when chosen separately. The report ends with a table of the evidence per system and the export's *Placeholders and manual work*.
+
+**Readiness**: after the tests, `PlannerCI.Report` writes the report, and the planner's own readiness must read every chosen system as generated, wired, compiled and tested on this export (“playable”; checking by hand is a person's step). The same report with one failing test must read as not playable, and a changed plan as out of date. The report is copied to `logs-<version>/hoh-engine-report.json`.
 
 #### Manual playtest
 
