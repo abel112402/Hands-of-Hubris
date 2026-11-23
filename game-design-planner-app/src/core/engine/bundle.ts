@@ -13,6 +13,7 @@ import { prototypeReport, type PrototypeReport, type SupportLevel } from './capa
 import { mapFile } from './irGameplay'
 import { handWork, handWorkMarkdown } from './handWork'
 import { assetCredits, creditsMarkdown, pipelineMarkdown } from './presentation'
+import { codeSuggestionFiles, codeSuggestionsMarkdown } from './aiSuggestions'
 
 /** Folder every file of the zip sits in, so unpacking into a Unity Assets folder or a Godot project gives one tidy folder. */
 export const BUNDLE_ROOT = 'HoHPlanner'
@@ -135,7 +136,8 @@ export function buildBundle(p: Project, engine: EngineId, exportedAt = new Date(
   const data = dataFiles(ir, folders)
   const maps = mapFiles(p)
   const files: EmittedFile[] = [
-    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) + pipelineMarkdown(p, ir, proto, engine, credits.credits) : '') },
+    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) + pipelineMarkdown(p, ir, proto, engine, credits.credits) : '') + codeSuggestionsMarkdown(p, engine) },
+    ...codeSuggestionFiles(p, engine),
     ...(credits.credits.length ? [{ path: 'CREDITS.md', content: creditsMarkdown(credits.credits, ir.project.name) }] : []),
     { path: 'hoh-engine.schema.json', content: json(manifestJsonSchema()) },
     { path: 'ir/engine-ir.json', content: json(ir) },

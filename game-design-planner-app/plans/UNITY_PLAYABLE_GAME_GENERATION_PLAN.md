@@ -1321,6 +1321,49 @@ Minden fázis önálló, tesztelhető változásként szállítandó. A megadott
 - Külső szolgáltatóhoz csak előre megmutatott és jóváhagyott adat kerülhet. A generált kód nem fut automatikusan; elfogadás után is fordítás, teszt, függőség- és licencellenőrzés szükséges. A generálás eredete és ellenőrzöttsége legyen jelölve.
 - **Kész, ha:** elutasítás, hibás vagy veszélyes javaslat, szolgáltatóhiba és offline eset kezelhető; az 1–17. fázis determinisztikus útja AI nélkül változatlanul működik.
 
+**Állapot (2026-11-23): kész.** Az elutasítás, a hibás és a veszélyes javaslat, a szolgáltatóhiba és az offline eset is kezelt, és ezt tesztek igazolják. AI nélkül az export bájtra ugyanaz.
+
+- **A meglévő megoldásra építve.** A tervezőben már megvolt:
+  - engedélyezett hostok, költségkeret, a kulcs csak memóriában;
+  - **a pontos elküldendő szöveg előnézete küldés előtt**;
+  - négyféle, ellenőrzött javaslatművelet, tételenkénti jelölés;
+  - **egyetlen visszavonható lépésben** történő alkalmazás, `_ai` eredetjelöléssel (szolgáltató, modell, időpont).
+  
+  Ezeket bővítettem, nem írtam újra.
+- **Új AI-feladat: *Typed rules for the prototype*** ([`prototypeAssist.ts`](../src/core/ai/prototypeAssist.ts)):
+  - a hiányokat determinisztikusan, AI nélkül számolja: szöveges questcél, viselkedés nélküli elhelyezett ellenfél, nyitósor nélküli elhelyezett NPC, áru nélküli elhelyezett kereskedő;
+  - **csak ezek mennek el:** a hiányos bejegyzések érintett szövegei és mezői, plusz a tárgy-ID-k; a terv többi része nem (teszt ellenőrzi). Az általános kontextusválasztó ennél a feladatnál nem is jelenik meg;
+  - **őr:** a javaslat csak a felajánlott bejegyzés felajánlott mezőjét módosíthatja, illetve csak a rögzített beszélőhöz adhat sort. Minden más tétel *„Not offered for this task: …”* hibával látható marad, és nem alkalmazható;
+  - a meglévő ellenőrző eddig elutasította a `map` mezőket, ezért a questcél (tárgy → darab) nem volt javasolható. Most a kulcsoknak a forrás ID-jainak kell lenniük, az értékeknek a mező tartományába eső számoknak, legfeljebb 100 bejegyzéssel.
+- **Szerkeszthető javaslat.** Minden tétel értéke elfogadás előtt JSON-ként szerkeszthető. A szerkesztett érték ugyanazon az ellenőrzésen és őrön megy át, mint az AI-é (`reviseDiffItem`), így szerkesztéssel sem írható be olyan, amit az AI sem írhatna.
+- **Új AI-feladat: *Code for an extension point*:**
+  - négy bővítési pont: `IPlannerInteractable`, `IPlannerDamageFormula`, `IPlannerService`, `PlannerDialogueLineShown` kezelő;
+  - csak a választott pont leírása megy el;
+  - az elfogadott kód a terv új *Technical › AI Systems › Code suggestions* gyűjteményébe kerül, **mindig *Unverified* állapottal**, akkor is, ha az AI mást ír. A *Reviewed*, illetve *Compiled and tested* állapotot a felhasználó állítja;
+  - **veszélyes kód blokkolva:** folyamatindítás, fájltörlés vagy -írás, hálózat, natív kód, futásidejű kódbetöltés, a játékon kívüli hatás;
+  - **nem fut automatikusan:** az export `Unity/AiSuggestions/<Név>.cs.txt` szövegfájlt ír (a Unity nem fordítja), eredet- és ellenőrzöttség-fejléccel, valamint a teendőkkel: átnézni, `.cs`-ként a saját kódmappába másolni, fordítani, tesztelni, a függőséget és a licencet ellenőrizni. A README *Code suggestions (not compiled)* része felsorolja őket.
+- **Hibakezelés:**
+  - **offline:** küldés előtt kiderül (`offline` hibakód, „Nothing was sent; the planner works without AI.”), és fetch nem történik;
+  - **szolgáltatóhiba:** hibaként jelenik meg, a terv nem változik;
+  - **elutasító vagy rossz formátumú válasz:** a meglévő egyszeri javítókérés után hiba, és nem változik semmi;
+  - **elvetés:** *Discard*; **visszavonás:** egy undo lépés.
+- **Determinisztikus út:**
+  - az AI által és a kézzel beírt azonos értékek **ugyanazt az exportot** adják (az `_ai` jelölés nem kerül bele);
+  - a referencia exportjában nincs AI-fájl;
+  - az 1–21. fázis tesztjei változatlanul zöldek;
+  - **Unity-gate: PASSED.** Az import **0 fájlt írt, 44 változatlan**, tehát a referencia exportja bájtra ugyanaz, mint a 21. fázisban. PlayMode 96/96, mind a 11 rendszer lefedve, az art-lépés is zöld; 2022.3 alatt fordul.
+- **Nyelv:** angol és magyar szövegek az új feladatokhoz, a hibához és a súgókhoz.
+- **TS-ellenőrzés:**
+  - új [`tests/aiPrototype.test.ts`](../tests/aiPrototype.test.ts) (11 teszt): hiányok; mi megy el; őr; alkalmazás egy undo lépésben eredetjelöléssel, majd visszavonás; szerkesztés újraellenőrzése; rossz és elutasító válasz; kód eredettel, *Unverified* állapottal és `.cs.txt`-ként; veszélyes kód blokkolva; offline fetch nélkül; szolgáltatóhiba; azonos export;
+  - új [`tests/aiPrototypeUi.test.tsx`](../tests/aiPrototypeUi.test.tsx) (3 teszt): a payload-előnézet csak a hiányokat mutatja, küldés nélkül nincs fetch; „nincs hiány” üzenet; bővítésipont-választó és súgó;
+  - **teljes kör 1514/1514 zöld**, a typecheck és a lint is.
+- **Közben talált hiba:** a kód *Unverified* állapota csak a megjelenített értékben volt kényszerítve, az alkalmazás viszont a műveletből építkezik újra, ezért az AI saját „Compiled and tested” állapota került volna be. Egy teszt kimutatta, javítva.
+- **Böngésző:** nem próbáltam ki, mert az AI-panelhez API-kulcs kell, és a futó plannerben a felhasználó saját projektje van. A panel új részeit UI-tesztek fedik.
+- **Nem része, nyitott:**
+  - több hiány egymásra épülő javaslata egy körben (például új sorra válaszoló új sor);
+  - a kódjavaslat automatikus fordítás-ellenőrzése a Unity-gate-ben;
+  - további bővítési pontok.
+
 ### 23. Készültség, diagnosztika és kézi teendők — függőség: 6, 13
 
 - A riport különböztesse meg: generált, összekötött, fordított, automatikusan tesztelt, ember által ellenőrzött; külön mutassa a placeholdert, keretet, hiányt és sikertelen tesztet.

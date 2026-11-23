@@ -617,6 +617,19 @@ export const technicalModules = [
       f.long('debug', 'Debug and visualization'),
     ]),
     s.graph('behavior', 'Behavior tree / state machine', ['Selector', 'Sequence', 'Condition', 'Action', 'State'], { edgeKinds: ['child', 'transition'] }),
+    s.collection(
+      'codeSuggestions',
+      'Code suggestions (AI)',
+      'suggestion',
+      [
+        f.enm('extensionPoint', 'Extension point', ['IPlannerInteractable', 'IPlannerDamageFormula', 'IPlannerService', 'PlannerDialogueLineShown handler']),
+        f.long('code', 'Code (C#)'),
+        f.enm('status', 'Checked', ['Unverified', 'Reviewed', 'Compiled and tested'], { help: 'Set it yourself after reviewing, compiling and testing the code, and checking its dependencies and licence. The engine export writes the code as text (.cs.txt) that Unity never compiles on its own.' }),
+        f.long('notes', 'Notes'),
+      ],
+      [v.table(['name', 'extensionPoint', 'status'])],
+      { description: 'Code the AI suggested for an extension point of the playable prototype, kept with where it came from. Nothing here runs by itself.' },
+    ),
   ]),
   mod('technical', 'performance', 'Performance', 'docs/02_technical/performance.md', '⚡', 'Targets and budgets.', [
     s.collection(

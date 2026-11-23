@@ -25,7 +25,7 @@ export interface AiProvider {
   listModels(key: string, signal: AbortSignal): Promise<ModelInfo[]>
 }
 
-export type AiErrorCode = 'auth' | 'rateLimit' | 'network' | 'blocked' | 'invalid' | 'aborted' | 'budget' | 'server' | 'config'
+export type AiErrorCode = 'auth' | 'rateLimit' | 'network' | 'blocked' | 'invalid' | 'aborted' | 'budget' | 'server' | 'config' | 'offline'
 
 export class AiError extends Error {
   constructor(

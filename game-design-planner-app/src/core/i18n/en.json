@@ -1446,7 +1446,9 @@
       "formula": "Formula & economy",
       "summary": "Summary / Markdown",
       "docs": "Ask the documentation",
-      "hint": "Explain hint"
+      "hint": "Explain hint",
+      "prototype": "Typed rules for the prototype",
+      "code": "Code for an extension point"
     },
     "scope": {
       "none": "Nothing",
@@ -1474,8 +1476,16 @@
       "formula": "What should be checked or improved?",
       "summary": "Optional focus",
       "docs": "Your question about the documentation",
-      "hint": "Optional extra question"
+      "hint": "Optional extra question",
+      "prototype": "Anything to keep in mind, e.g. “keep the rewards small”",
+      "code": "What the class should do, e.g. “a lever that opens the cellar door”"
     },
+    "prototypeHint": "Only the prototype’s gaps are sent: text-only quest goals, enemies without behaviour, NPCs without lines, merchants without goods.",
+    "extensionPoint": "Extension point",
+    "noGaps": "The prototype has no gap a typed rule would fill.",
+    "edit": "Edit",
+    "editInvalid": "Not a valid value",
+    "codeHint": "The code is stored as an unverified suggestion (Technical › AI Systems › Code suggestions) and exported as .cs.txt, which Unity does not compile. Review, compile, test, and check dependencies and licence before using it.",
     "errors": {
       "auth": "The API key was rejected.",
       "rateLimit": "Rate limit or quota reached.",
@@ -1485,7 +1495,8 @@
       "aborted": "Cancelled.",
       "budget": "Budget limit reached.",
       "server": "Provider error.",
-      "config": "Configuration problem."
+      "config": "Configuration problem.",
+      "offline": "You are offline. Nothing was sent; the planner works without AI."
     },
     "settingsTitle": "AI settings",
     "securityNote": "AI is optional. Your API key is kept in browser memory only: it is lost on reload and is never saved to the project, autosave, exports or storage. Requests go directly from your browser to the selected provider. Use a key with a spending limit. The AI can only suggest changes; nothing is applied without your approval.",

@@ -77,6 +77,19 @@ export function checkValue(project: Project, docId: string, fd: FieldDef, v: unk
       return Array.isArray(v) && v.length <= 100 && v.every((x) => typeof x === 'string' && x.length <= 500)
         ? { ok: true, value: v }
         : bad('expected list of short texts')
+    case 'map': {
+      // An amount per option (e.g. items → count): keys must be ids of the field's source, values numbers in range.
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return bad('expected an object of id → number')
+      const entries = Object.entries(v as Record<string, unknown>)
+      const valid = new Set(resolveSource(project, docId, fd.source).map((i) => i.id))
+      if (entries.length > 100) return bad('too many entries')
+      for (const [k, n] of entries) {
+        if (UNSAFE_KEYS.has(k) || !valid.has(k)) return bad(`unknown reference id "${k}"`)
+        if (typeof n !== 'number' || !Number.isFinite(n)) return bad(`expected a number for "${k}"`)
+        if ((fd.min !== undefined && n < fd.min) || (fd.max !== undefined && n > fd.max)) return bad(`number out of range for "${k}"`)
+      }
+      return { ok: true, value: Object.fromEntries(entries) }
+    }
     default:
       return bad('field type is not editable by AI')
   }
@@ -175,6 +188,29 @@ export function buildDiff(project: Project, proposal: Proposal): DiffItem[] {
       }
     }
   })
+}
+
+/**
+ * The user edits a proposed value before accepting it: the new value (for a new entry, all its fields) is checked again
+ * exactly like the AI's, so an edit can never write what the AI could not.
+ */
+export function reviseDiffItem(project: Project, item: DiffItem, value: unknown): DiffItem {
+  const op = item.op
+  const next: Op =
+    op.op === 'updateField'
+      ? { ...op, value }
+      : op.op === 'addEntity' && value && typeof value === 'object' && !Array.isArray(value)
+        ? { ...op, fields: value as Record<string, unknown> }
+        : op.op === 'appendRichtext' && typeof value === 'string'
+          ? { ...op, text: value }
+          : op
+  return { ...buildDiff(project, { summary: '', ops: [next] })[0], index: item.index }
+}
+
+/** The value a user edits for a diff item: the field's value, a new entry's fields, or appended text. */
+export function editableValue(item: DiffItem): unknown {
+  const op = item.op
+  return op.op === 'updateField' ? op.value : op.op === 'addEntity' ? op.fields : op.op === 'appendRichtext' ? op.text : undefined
 }
 
 export type ApplyResult = { applied: number; skipped: { index: number; reason: string }[] }

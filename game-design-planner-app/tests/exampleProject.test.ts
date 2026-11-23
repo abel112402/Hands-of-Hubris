@@ -43,7 +43,8 @@ describe('examples/cinderholm.hohplan.json', () => {
   it('fills every planner and every section', () => {
     // Opt-in sections the example leaves empty on purpose. Playable prototype: filling it would add prototype checks to
     // every Cinderholm export; tests/fixtures/referenceSlice3d.ts covers it (plans/UNITY_PLAYABLE_GAME_GENERATION_PLAN.md).
-    const OPT_IN = new Set(['technical.architecture/prototype'])
+    // AI code suggestions only exist when someone accepts one (phase 22), so the example has none.
+    const OPT_IN = new Set(['technical.architecture/prototype', 'technical.ai/codeSuggestions'])
     const empty: string[] = []
     for (const m of MODULES) {
       const doc = project.documents[m.id]

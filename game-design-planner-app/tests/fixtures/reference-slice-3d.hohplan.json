@@ -6210,7 +6210,8 @@
         "behavior": {
           "nodes": [],
           "edges": []
-        }
+        },
+        "codeSuggestions": []
       }
     },
     "technical.performance": {
