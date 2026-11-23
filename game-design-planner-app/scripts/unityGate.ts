@@ -184,6 +184,52 @@ export function withoutSystems(systems: string[]): (p: Project) => void {
 /** Valid --without values: the prototype systems' ids. */
 export const SYSTEM_IDS: string[] = PROTOTYPE_SYSTEMS.map((x) => x.key)
 
+/**
+ * Phase 21, real art: the plan names a real sprite for the first item's icon (it replaces the placeholder) and a text
+ * file for the second's (an asset of the wrong type). Returns the record keys to look for in the bridge's report.
+ */
+export function withArt(p: Project, sprite: string, wrong: string): { real: string; wrong: string; placeholder: string } {
+  const items = p.documents['design.items'].data.items as Record<string, unknown>[]
+  items[0].icon = sprite
+  items[1].icon = wrong
+  const key = (i: number) => `item.${String(items[i].name).toLowerCase().replace(/[^a-z0-9]+/g, '_')}`
+  return { real: key(0), wrong: key(1), placeholder: key(2) }
+}
+
+/** A tiny valid PNG (4×4, one colour), to stand in for real art. */
+export function tinyPng(zlib: { deflateSync(b: Uint8Array): Uint8Array }): Uint8Array {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+    return c >>> 0
+  })
+  const crc = (b: Uint8Array) => {
+    let c = 0xffffffff
+    for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8)
+    return (c ^ 0xffffffff) >>> 0
+  }
+  const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+  const chunk = (type: string, data: number[]) => {
+    const td = new Uint8Array([...type].map((ch) => ch.charCodeAt(0)).concat(data))
+    return [...u32(data.length), ...td, ...u32(crc(td))]
+  }
+  const raw: number[] = []
+  for (let y = 0; y < 4; y++) raw.push(0, ...Array.from({ length: 4 }, () => [242, 166, 90, 255]).flat())
+  return new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, ...chunk('IHDR', [...u32(4), ...u32(4), 8, 6, 0, 0, 0]), ...chunk('IDAT', [...zlib.deflateSync(new Uint8Array(raw))]), ...chunk('IEND', [])])
+}
+
+/** Import settings that make Unity import a PNG as a sprite (Texture Type: Sprite (2D and UI)). */
+export const SPRITE_META = (guid: string) => `fileFormatVersion: 2
+guid: ${guid}
+TextureImporter:
+  serializedVersion: 12
+  textureType: 8
+  spriteMode: 1
+  alphaIsTransparency: 1
+  mipmaps:
+    enableMipMap: 0
+`
+
 /** The plan with a planner-side value changed, for the value-change check (player walk speed + 1 m/s). */
 export function withChangedValue(p: Project): { project: Project; expect: string } {
   const controls = p.documents['design.player'].data.controls as Record<string, unknown>

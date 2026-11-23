@@ -1255,6 +1255,66 @@ Minden fázis önálló, tesztelhető változásként szállítandó. A megadott
 - UI, audió, lokalizáció és akadálymentesség terén a prototípus világosan különítse el a működő kötést a végleges minőségtől.
 - **Kész, ha:** egy placeholder valós assetre cserélhető, újraimport után megmarad, és a hiányzó vagy nem kompatibilis asset a riportban megjelenik.
 
+**Állapot (2026-11-23): kész.** Egy placeholder valódi assetre cserélhető, és újraimport után megmarad. A hiányzó és a nem kompatibilis asset megjelenik a riportban. A Unity-gate zöld.
+
+- **Ami már működött, és most igazolt:**
+  - a rekord ↔ Unity asset összerendelés (`PlannerIndex`, a rekordmezők);
+  - placeholder csak üres mezőbe kerül;
+  - a tervben üres érték „marad, ami van”, ezért az Inspectorban kiosztott saját sprite, prefab, anyag vagy hang nem vész el;
+  - a „made once, then yours” prefabok és a saját scene megőrzése (17–18. fázis).
+- **Új a bridge-ben: a terv által megnevezett assetek ellenőrzése** (`PlannerValidator.PlannedAssetProblem`). A Validate és így a tervezőbe visszamenő riport minden rekordmezőnél ellenőrzi a tervben megadott útvonalat:
+  - **hiányzó:** azon az útvonalon nincs asset;
+  - **nem kompatibilis:** más típusú asset van ott, például egy textúra nincs sprite-ként importálva; ilyenkor a javítást is megmondja („Set its Texture Type to Sprite (2D and UI)”).
+  
+  Más rekordra mutató mező (például egy recept *result*-ja) nem asset-útvonal, ezért kimarad; ezt a gate egy hamis riasztás javításával igazolta. Az import ugyanezt az üzenetet adja.
+- **Pipeline- és csomagfeltételek:**
+  - az export README új *Pipeline, assets and presentation* részében szerepelnek a választott rendszerekhez kellő csomagok minimális verzióval és indokkal (bridge, runtime, Input System, URP, AI-modul a harchoz, Test Framework), valamint Unity 2022.3 LTS vagy újabb;
+  - a bridge Validate figyelmeztet, ha harcnál a Unity AI-modul ki van kapcsolva; az Input System és az URP ellenőrzése már megvolt.
+- **Eredet és licenc:**
+  - a terv asset-listája (Art & Audio › Asset Pipeline › Assets) új **`CREDITS.md`** fájlba kerül az exportban: típus, állapot, gazda, licenc vagy forrás, link;
+  - az *Approved* vagy *Integrated* állapotú, licenc nélküli asset figyelmeztetés (`asset.noLicense`);
+  - ha a tervben nincs asset-lista, a README ezt kimondja;
+  - a Cinderholm-példa három assetje figyelmeztetés nélkül kerül bele.
+- **Működő kötés és végleges minőség elkülönítve** (UI, audió, lokalizáció, akadálymentesség; [`presentation.ts`](../src/core/engine/presentation.ts)): területenként, mi működik most és mi marad végleges minőségként:
+  - **UI:** a tervezett UXML-képernyők és a HUD-kötések működnek; elrendezés, stílus, betűk és animáció a felhasználóé;
+  - **audió:** a hangesemények beállításokkal megvannak; a klipek és a lejátszás még hiányoznak (a prototípus most néma);
+  - **lokalizáció:** szövegkulcsok és pszeudo-locale vannak; a fordítások a tervezett nyelvekre és a beépített panelek angol szövegei maradnak;
+  - **akadálymentesség:** az irányítás átállítható; a tervezett szövegméret, színtévesztő-módok, feliratok és mozgáscsökkentés nem futnak.
+- **Gate:** új lépés: *Real art replaces a placeholder and stays; wrong-typed art is reported*. A projektbe valódi sprite (PNG sprite-beállítással) és egy szövegfájl kerül; a terv ezeket nevezi meg két tárgy ikonjaként. Ellenőrzött:
+  - a Brass Key valódi art;
+  - a Coin „incompatible”;
+  - a Stick még placeholder;
+  - újraimport után a valódi art megmarad;
+  - utána visszaáll a tervre.
+- **Bridge-tesztek** (új `AssetPipelineTests`):
+  - az Inspectorban kiosztott sprite két újraimporton át megmarad, és nem jelenik meg a riportban;
+  - a terv által megnevezett valódi, rossz típusú és hiányzó asset helyes üzenetet ad, a riportban „incomplete” állapottal.
+- **TS-ellenőrzés:**
+  - új [`tests/assetPipeline.test.ts`](../tests/assetPipeline.test.ts) (6 teszt: csomagok rendszerfüggően, credits és licencfigyelmeztetés, hiányzó asset-lista, a Cinderholm-példa, prezentációs tábla, prototípus nélkül nincs rész);
+  - gate-tesztek: valós PNG, sprite-meta, az ikonútvonalak eljutnak a rekordokba;
+  - frissült a bridge-fixture;
+  - **teljes kör 1500/1500 zöld**, a typecheck és a lint is.
+- **Unity-gate:** **PASSED** (`gate-report-p21.md`).
+  - **Unity 6000.0.40f1:**
+    - Validate 4 figyelmeztetéssel (a placeholderek);
+    - EditMode 65/66;
+    - PlayMode 96/96;
+    - az önellenőrzés minden pontja ✓;
+    - mind a 11 rendszer lefedve;
+    - az új art-lépés 6/6;
+    - újraimport 0 írással;
+    - a saját fájl és scene megmaradt.
+  - **Unity 2022.3.21f1:** fordítás, `Validate`, EditMode 65/66.
+  - Közben javítva:
+    - a rekordhivatkozást hiányzó assetnek vélő hamis figyelmeztetés;
+    - a saját tesztem mappa nélkül próbált assetet létrehozni.
+- **Nem része, nyitott:**
+  - animációk és animátorok kötése a prototípusban;
+  - hanglejátszás játékeseményekből;
+  - a fordítások és az akadálymentességi opciók futtatása;
+  - asset-licenc automatikus ellenőrzése a fájlokon (most a terv adata);
+  - Addressables-csoportok a prototípusban.
+
 ### 22. Opcionális AI-asszisztencia — függőség: 2, 5, 6
 
 - A meglévő AI-provider és jóváhagyási megoldások vizsgálata után: javaslat szöveges tervből strukturált szabályra, hiányzó tartalomra vagy egy bővítési pont implementációjára. A javaslat legyen előnézhető, szerkeszthető, külön elfogadandó és visszavonható.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildReferenceSlice } from './fixtures/referenceSlice3d'
 import { buildBundle } from '../src/core/engine/bundle'
-import { BREAKS, uncaret, exitCodeOf, gateManifest, overallOf, packagesOf, parseNUnit, renderMarkdown, unityOutcome, withBothInputs, withChangedValue, type EditorRun, type Step } from '../scripts/unityGate'
+import { BREAKS, uncaret, exitCodeOf, gateManifest, overallOf, packagesOf, parseNUnit, renderMarkdown, unityOutcome, withBothInputs, withArt, tinyPng, SPRITE_META, withChangedValue, type EditorRun, type Step } from '../scripts/unityGate'
 
 /** plans/UNITY_PLAYABLE_GAME_GENERATION_PLAN.md, phase 13: the parts of the Unity gate that need no Unity. */
 const step = (id: string, status: Step['status']): Step => ({ id, title: id, status, detail: '', seconds: 0 })
@@ -108,5 +108,24 @@ describe('breaks and changes of the reference', () => {
     const { project, expect: text } = withChangedValue(buildReferenceSlice())
     expect(text).toBe('MoveSpeed = 5.5f;')
     expect(buildBundle(project, 'unity', '2026-01-01T00:00:00.000Z').files.find((f) => f.path.endsWith('PlannerGameplay.cs'))!.content).toContain(text)
+  })
+})
+
+describe('real art for the gate (phase 21)', () => {
+  it('makes a valid PNG and sprite import settings, and names real and wrong-typed art in the plan', async () => {
+    const zlib = (await import('node:zlib' as string)) as { deflateSync(b: Uint8Array): Uint8Array; inflateSync(b: Uint8Array): Uint8Array }
+    const png = tinyPng(zlib)
+    expect([...png.slice(0, 8)]).toEqual([137, 80, 78, 71, 13, 10, 26, 10])
+    expect(String.fromCharCode(...png.slice(12, 16))).toBe('IHDR')
+    const idat = png.indexOf(73, 33)
+    expect(String.fromCharCode(...png.slice(idat, idat + 4))).toBe('IDAT')
+    const len = (png[idat - 4] << 24) | (png[idat - 3] << 16) | (png[idat - 2] << 8) | png[idat - 1]
+    expect(zlib.inflateSync(png.slice(idat + 4, idat + 4 + len)).length).toBe(4 * (1 + 4 * 4))
+    expect(SPRITE_META('a'.repeat(32))).toContain('textureType: 8')
+    const p = buildReferenceSlice()
+    expect(withArt(p, 'Assets/GateArt/RealIcon.png', 'Assets/GateArt/Notes.txt')).toEqual({ real: 'item.brass_key', wrong: 'item.coin', placeholder: 'item.stick' })
+    const records = buildBundle(p, 'unity', '2026-01-01T00:00:00.000Z').ir.records
+    expect(records.find((r) => r.key === 'item.brass_key')!.values.icon).toBe('Assets/GateArt/RealIcon.png')
+    expect(records.find((r) => r.key === 'item.coin')!.values.icon).toBe('Assets/GateArt/Notes.txt')
   })
 })

@@ -15,6 +15,9 @@ import {
   unityOutcome,
   withBothInputs,
   withChangedValue,
+  withArt,
+  tinyPng,
+  SPRITE_META,
   withoutSystems,
   type EditorRun,
   type GateReport,
@@ -30,6 +33,7 @@ type Child = { on(e: 'close', f: (code: number | null) => void): void; on(e: 'er
 const cp = (await import('node:child_process' as string)) as { spawn(cmd: string, args: string[], o: { stdio: string }): Child }
 const fs = (await import('node:fs' as string)) as NodeFs & { copyFileSync(a: string, b: string): void; appendFileSync(p: string, t: string): void }
 const os = (await import('node:os' as string)) as { homedir(): string }
+const zlib = (await import('node:zlib' as string)) as { deflateSync(b: Uint8Array): Uint8Array }
 
 const slash = (p: string) => p.replace(/\\/g, '/')
 const say = (l: string) => process.stdout.write(l + '\n')
@@ -242,6 +246,50 @@ async function gateEditor(e: EditorRun, c: Ctx) {
     const zero = /Files: 0 written/.test(imp.text)
     const upToDate = /is up to date/.test(sc.text)
     return { status: imp.status === 'passed' && sc.status === 'passed' && zero && upToDate ? 'passed' : 'failed', detail: `${zero ? '0 files written' : 'files were written'}; scene ${upToDate ? 'up to date' : 'rebuilt'}` }
+  })
+  // 13b. Real art (phase 21): a real sprite the plan names replaces a placeholder and stays through a re-import; an asset
+  // of the wrong type is reported as incompatible, and the other records' art is still a placeholder.
+  await step('art', 'Real art replaces a placeholder and stays; wrong-typed art is reported', ['scene'], async () => {
+    const art = `${P}/Assets/GateArt`
+    fs.mkdirSync(art, { recursive: true })
+    fs.writeFileSync(`${art}/RealIcon.png`, tinyPng(zlib))
+    fs.writeFileSync(`${art}/RealIcon.png.meta`, SPRITE_META('6a5e0f0c2b1d4c3e8f7a6b5c4d3e2f10'))
+    fs.writeFileSync(`${art}/Notes.txt`, 'Not a sprite.\n')
+    const zip3 = `${c.work}/export-art.zip`
+    let keys = { real: '', wrong: '', placeholder: '' }
+    const ex = await exportPlan(c.planText, (p) => {
+      c.change?.(p as never)
+      keys = withArt(p, 'Assets/GateArt/RealIcon.png', 'Assets/GateArt/Notes.txt')
+    }, zip3, fs, `${c.work}/plan-art.hohplan.json`)
+    if (ex.code !== 0) return { status: 'failed', detail: 'the plan with art did not export' }
+    const report = () => {
+      try {
+        return (JSON.parse(read(`${P}/Assets/HoHPlanner/hoh-engine-report.json`)) as { records: { key: string; status: string; issues?: string[] }[] }).records
+      } catch {
+        return []
+      }
+    }
+    const said = (key: string) => (report().find((r) => r.key === key)?.issues ?? []).join(' ')
+    const imp = await method('art-import', 'HoHPlanner.Bridge.Editor.PlannerCI.Import', ['-hohBundle', zip3, '-ignorecompilererrors'])
+    const val = await method('art-validate', 'HoHPlanner.Bridge.Editor.PlannerCI.Validate')
+    const first = { real: said(keys.real), wrong: said(keys.wrong), placeholder: said(keys.placeholder) }
+    const again = await method('art-reimport', 'HoHPlanner.Bridge.Editor.PlannerCI.Import', ['-hohBundle', zip3, '-ignorecompilererrors'])
+    const val2 = await method('art-revalidate', 'HoHPlanner.Bridge.Editor.PlannerCI.Validate')
+    const kept = said(keys.real)
+    const checks: [string, boolean][] = [
+      ['import and validate', imp.status === 'passed' && val.status === 'passed' && again.status === 'passed' && val2.status === 'passed'],
+      [`${keys.real}: real art, no placeholder`, !/placeholder|missing|incompatible|empty/.test(first.real)],
+      [`${keys.wrong}: incompatible reported`, /incompatible/.test(first.wrong)],
+      [`${keys.placeholder}: still a placeholder`, /placeholder/.test(first.placeholder)],
+      ['the real art stays on re-import', !/placeholder|missing|incompatible|empty/.test(kept)],
+    ]
+    // Back to the plan without the art: the folder goes, and the import fills the gaps with placeholders again.
+    fs.rmSync(art, { recursive: true, force: true })
+    fs.rmSync(`${art}.meta`, { force: true })
+    const back = await method('art-back', 'HoHPlanner.Bridge.Editor.PlannerCI.Import', ['-hohBundle', c.zip, '-ignorecompilererrors'])
+    const backVal = await method('art-back-validate', 'HoHPlanner.Bridge.Editor.PlannerCI.Validate')
+    checks.push(['back to the plan', back.status === 'passed' && backVal.status === 'passed'])
+    return { status: checks.every(([, ok]) => ok) ? 'passed' : 'failed', detail: checks.map(([n, ok]) => `${ok ? '✓' : '✗'} ${n}`).join('; ') + (checks.every(([, ok]) => ok) ? '' : ` — ${keys.wrong}: ${first.wrong.slice(0, 160)}`) }
   })
   // 14. A value changed in the plan reaches the code and the scene; your files and the GUIDs stay; then back.
   await step('change', 'Value change in the plan; your files and GUIDs kept', ['scene'], async () => {

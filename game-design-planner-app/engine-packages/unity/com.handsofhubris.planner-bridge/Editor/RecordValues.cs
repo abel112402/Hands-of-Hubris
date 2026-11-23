@@ -120,7 +120,7 @@ namespace HoHPlanner.Bridge.Editor
                         return target != null ? target : Keep;
                     }
                     var asset = AssetDatabase.LoadAssetAtPath(text, type);
-                    if (asset == null) problem = $"no {type.Name} at “{text}”; assign it in the Inspector";
+                    if (asset == null) problem = PlannerValidator.PlannedAssetProblem(text, type);
                     return asset != null ? asset : Keep;
                 }
                 if (type == typeof(AnimationCurve)) return Keep;

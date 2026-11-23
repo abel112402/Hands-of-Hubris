@@ -12,6 +12,7 @@ import { ENGINE_FORMAT, ENGINE_FORMAT_VERSION, fnv1a, manifestJsonSchema, UNITY_
 import { prototypeReport, type PrototypeReport, type SupportLevel } from './capabilities'
 import { mapFile } from './irGameplay'
 import { handWork, handWorkMarkdown } from './handWork'
+import { assetCredits, creditsMarkdown, pipelineMarkdown } from './presentation'
 
 /** Folder every file of the zip sits in, so unpacking into a Unity Assets folder or a Godot project gives one tidy folder. */
 export const BUNDLE_ROOT = 'HoHPlanner'
@@ -128,12 +129,14 @@ export function buildBundle(p: Project, engine: EngineId, exportedAt = new Date(
   const adapter = getAdapter(engine)
   const { ir, issues: irIssues } = buildIR(p)
   const proto = prototypeReport(p, engine)
-  const issues = [...irIssues, ...(adapter?.checks(ir) ?? []), ...proto.issues].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
+  const credits = assetCredits(p)
+  const issues = [...irIssues, ...(adapter?.checks(ir) ?? []), ...proto.issues, ...credits.issues].sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level])
   const folders = schemaFolders(ir)
   const data = dataFiles(ir, folders)
   const maps = mapFiles(p)
   const files: EmittedFile[] = [
-    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) : '') },
+    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) + pipelineMarkdown(p, ir, proto, engine, credits.credits) : '') },
+    ...(credits.credits.length ? [{ path: 'CREDITS.md', content: creditsMarkdown(credits.credits, ir.project.name) }] : []),
     { path: 'hoh-engine.schema.json', content: json(manifestJsonSchema()) },
     { path: 'ir/engine-ir.json', content: json(ir) },
     ...data.files,

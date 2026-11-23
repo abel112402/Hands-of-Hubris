@@ -495,6 +495,92 @@ namespace HoHPlanner.Bridge.Tests
         }
     }
 
+    /// <summary>Phase 21: a placeholder replaced by real art keeps it on re-import; a missing or wrong-typed asset the plan names is reported.</summary>
+    public class AssetPipelineTests
+    {
+        private const string Root = "Assets/HoHPlannerAssetTest";
+
+        [SetUp]
+        public void SetUp() => Clean();
+
+        [TearDown]
+        public void TearDown() => Clean();
+
+        private static void Clean()
+        {
+            AssetDatabase.DeleteAsset(Root);
+            if (Directory.Exists(Root)) Directory.Delete(Root, true);
+            if (File.Exists(Root + ".meta")) File.Delete(Root + ".meta");
+        }
+
+        private static void Write(string path, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName($"{Root}/{path}"));
+            File.WriteAllText($"{Root}/{path}", text);
+        }
+
+        private static void Import() => PlannerImporter.ImportRecords(Root, new Dictionary<string, System.Type> { ["test-item"] = typeof(TestItemDefinition) });
+
+        private static Sprite RealSprite(string path)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            AssetDatabase.Refresh();
+            var texture = new Texture2D(4, 4);
+            AssetDatabase.CreateAsset(texture, path);
+            var sprite = Sprite.Create(texture, new Rect(0, 0, 4, 4), Vector2.zero);
+            sprite.name = "art";
+            AssetDatabase.AddObjectToAsset(sprite, texture);
+            AssetDatabase.SaveAssets();
+            return sprite;
+        }
+
+        [Test]
+        public void ArtAssignedInTheInspectorReplacesThePlaceholderAndStaysOnReimport()
+        {
+            Write("hoh-engine.json", Fixture.Manifest());
+            Write("Data/Item/item.blade.json", Fixture.Record("p1", "item.blade", "Blade"));
+            AssetDatabase.Refresh();
+            Import();
+            var index = AssetDatabase.LoadAssetAtPath<PlannerIndex>($"{Root}/{PlannerImporter.IndexFile}");
+            index.TryGet<TestItemDefinition>("item.blade", out var blade);
+            Assert.IsTrue(PlannerPlaceholders.IsPlaceholder(blade.icon.texture), "a placeholder first");
+            var real = RealSprite($"{Root}/Art/blade.asset");
+            blade.icon = real;
+            EditorUtility.SetDirty(blade);
+            AssetDatabase.SaveAssets();
+            Import();
+            Import();
+            Assert.AreSame(real, blade.icon, "the real art stays through re-imports");
+            Assert.IsFalse(PlannerValidator.Run(Root).Any(i => i.Message.StartsWith("item.blade.icon")), "and the report counts it as done");
+        }
+
+        [Test]
+        public void AssetsThePlanNamesAreFoundOrReportedAsMissingOrOfTheWrongType()
+        {
+            Directory.CreateDirectory($"{Root}/Art");
+            File.WriteAllText($"{Root}/Art/notes.txt", "not a sprite");
+            AssetDatabase.Refresh();
+            var real = RealSprite($"{Root}/Art/sword.asset");
+            Write("hoh-engine.json", Fixture.Manifest());
+            Write("Data/Item/item.sword.json", Fixture.Record("p1", "item.sword", "Sword", new { icon = $"{Root}/Art/sword.asset" }));
+            Write("Data/Item/item.blade.json", Fixture.Record("p2", "item.blade", "Blade", new { icon = $"{Root}/Art/notes.txt" }));
+            Write("Data/Item/item.axe.json", Fixture.Record("p3", "item.axe", "Axe", new { icon = $"{Root}/Art/axe.png" }));
+            AssetDatabase.Refresh();
+            Import();
+            var index = AssetDatabase.LoadAssetAtPath<PlannerIndex>($"{Root}/{PlannerImporter.IndexFile}");
+            index.TryGet<TestItemDefinition>("item.sword", out var sword);
+            Assert.AreSame(real, sword.icon, "the plan's path to real art");
+            var issues = PlannerValidator.Run(Root).Select(i => i.Message).ToList();
+            Assert.IsFalse(issues.Any(m => m.StartsWith("item.sword.icon")), string.Join("\n", issues));
+            Assert.IsTrue(issues.Any(m => m.StartsWith("item.blade.icon") && m.Contains("a TextAsset, but the field needs a Sprite (incompatible)")), string.Join("\n", issues));
+            Assert.IsTrue(issues.Any(m => m.StartsWith("item.axe.icon") && m.Contains("there is no asset there (missing)")), string.Join("\n", issues));
+            var report = PlannerReport.Build(Root);
+            var blade = ((JArray)report["records"]).First(r => (string)r["key"] == "item.blade");
+            Assert.AreEqual("incomplete", (string)blade["status"]);
+            StringAssert.Contains("incompatible", blade.ToString());
+        }
+    }
+
     public class MetricsTests
     {
         private string dir;
