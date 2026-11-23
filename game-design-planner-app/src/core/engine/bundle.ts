@@ -12,6 +12,7 @@ import { ENGINE_FORMAT, ENGINE_FORMAT_VERSION, fnv1a, manifestJsonSchema, UNITY_
 import { prototypeReport, type PrototypeReport, type SupportLevel } from './capabilities'
 import { mapFile } from './irGameplay'
 import { handWork, handWorkMarkdown } from './handWork'
+import { supportMarkdown } from './supportProfile'
 import { assetCredits, creditsMarkdown, pipelineMarkdown } from './presentation'
 import { codeSuggestionFiles, codeSuggestionsMarkdown } from './aiSuggestions'
 
@@ -136,7 +137,7 @@ export function buildBundle(p: Project, engine: EngineId, exportedAt = new Date(
   const data = dataFiles(ir, folders)
   const maps = mapFiles(p)
   const files: EmittedFile[] = [
-    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) + pipelineMarkdown(p, ir, proto, engine, credits.credits) : '') + codeSuggestionsMarkdown(p, engine) },
+    { path: 'README.md', content: readme(ir, engine, adapter, ir.schemas) + prototypeReadme(proto) + (proto.wanted ? handWorkMarkdown(handWork(ir, proto, issues, engine)) + pipelineMarkdown(p, ir, proto, engine, credits.credits) + (engine === 'unity' ? '\n' + supportMarkdown() : '') : '') + codeSuggestionsMarkdown(p, engine) },
     ...codeSuggestionFiles(p, engine),
     ...(credits.credits.length ? [{ path: 'CREDITS.md', content: creditsMarkdown(credits.credits, ir.project.name) }] : []),
     { path: 'hoh-engine.schema.json', content: json(manifestJsonSchema()) },

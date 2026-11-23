@@ -79,8 +79,8 @@ describe('Unity export of the prototype scene', () => {
     expect(test).toContain('PlannerRuntimeState.Running')
   })
 
-  it('asks for runtime 0.15.0 (placements, interaction, inventory, quests, saving, self-test, crafting, combat, dialogue, quick save, passages, enemy behaviour, progression, trade, time)', () => {
+  it('asks for runtime 0.16.0 (placements, interaction, inventory, quests, saving, self-test, crafting, combat, dialogue, quick save, passages, enemy behaviour, progression, trade, time, quality check)', () => {
     const b = buildBundle(buildReferenceSlice(), 'unity', AT)
-    expect(b.manifest.requires?.runtime).toEqual({ package: 'com.handsofhubris.planner-runtime', version: '0.15.0' })
+    expect(b.manifest.requires?.runtime).toEqual({ package: 'com.handsofhubris.planner-runtime', version: '0.16.0' })
   })
 })

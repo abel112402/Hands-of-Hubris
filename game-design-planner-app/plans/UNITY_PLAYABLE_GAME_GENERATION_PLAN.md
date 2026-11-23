@@ -1421,6 +1421,67 @@ Minden fázis önálló, tesztelhető változásként szállítandó. A megadott
 - Ellenőrizzük a támogatott Unity-verziókat és package-kombinációkat (2022.3 LTS és Unity 6, a hozzájuk tartozó URP és Input System verziókkal); a 2022.3 támogatást ne csökkentsük észrevétlenül. Ha egy új modul újabb verziót vagy más render pipeline-t igényel, azt explicit profilban és migrációs tájékoztatással kezeljük.
 - **Kész, ha:** a választott támogatási profil teljesíti a 4. fejezet „majdnem kész alap” feltételeit, és megjelenik a fennmaradó kézi és ismert hibák listája.
 
+**Állapot (2026-11-23): kész a választott támogatási profilra: *Unity · 3D · URP · third-person · Windows standalone*.** A gate jelentése szerint a 4. fejezet „majdnem kész alap” feltételei teljesülnek („*Almost done base: MET*”). A fennmaradó kézi teendők és az ismert hibák listája megjelenik a gate riportjában, az export README-jében és a planner *Readiness* paneljén.
+
+- **Támogatási profil** ([`supportProfile.ts`](../src/core/engine/supportProfile.ts)), explicit adatként:
+  - **választások:** 3D, Third-person, URP, Windows;
+  - **2022.3 LTS** a legalacsonyabb támogatott verzió: import, fordítás, validálás és EditMode;
+  - **Unity 6** a referencia: minden ellenőrzés;
+  - **csomagminimumok verziónként:**
+
+    | Csomag | 2022.3 LTS | Unity 6 |
+    |---|---|---|
+    | URP | 14.0.0 | 17.0.0 |
+    | Input System | 1.7.0 | 1.7.0 |
+    | Test Framework | 1.1.0 | 1.1.0 |
+    | Newtonsoft | 3.2.1 | 3.2.1 |
+
+  - **modulok igényei:** a harchoz a beépített AI-modul kell, a mozgáshoz az Active Input Handling;
+  - **migrációs tájékoztatás:** más render pipeline még nem profil; a macOS- és Linux-build ellenőrizetlen; Unity 6-only API csak version define mögé kerülhet, így a 2022.3 nem csökken észrevétlenül.
+- **Ismert hibák és korlátok** (`KNOWN_ISSUES`, őszintén vezetve):
+  - a mérés a gate gépén történik, nem gyenge célhardveren;
+  - a tesztek kódból vezérlik a játékot;
+  - az IMGUI-panelekhez egér kell, gamepaddel nem kezelhetők;
+  - 2022.3-on csak fordítás és EditMode fut;
+  - a mentés-kompatibilitás csak azonos mentésverzión belül ellenőrzött;
+  - a település nem támogatott;
+  - egy hiba: a két ismert, terhelés alatt időtúllépő planner UI-teszt.
+- **Minőség-ellenőrzés az eszközön futó buildben** (runtime 0.16.0, `PlannerQualityCheck`, `-hohQualityTest`). Ablakban, 1280×720-ban, valódi rajzolással; méréskor a vsync és a képkockasapka ki van kapcsolva, így a képek költségét méri, nem a kijelző frissítését:
+  - **teljesítmény:** a képidő átlaga, 95%-os értéke és legrosszabb értéke, miközben a kamera körbefordul a pályán. A tervben megadott *Technical › Performance* büdzsé a mérce (a referenciában 16,7 ms);
+  - **memória:** a Unity memóriaszámlálóinak csúcsértéke a büdzsével szemben (a referenciában 2048 MB);
+  - **input:** a választott rendszerek minden akciójának van billentyűzetes kötése; a gamepad-kötéseket is listázza (az új `IPlannerInputCheck`-et a `PlannerInputSystemSource` valósítja meg);
+  - **UI:** a HUD kötött elemei (inventory, quest, életerő) a képernyőn belül vannak;
+  - **mentés-kompatibilitás:** a korábbi buildek mentései betöltődnek. Ezeket a gate mentésverziónként őrzi a `<work>/golden-saves/save-v<N>/` mappában. Ha nincs ilyen, egy korábbi build által hagyott mentést vesz át, vagy az aktuálisét teszi el.
+  - A planner a büdzséket a tervből a célplatformra szűrve adja át; az fps- és GB-mértékegységet átváltja.
+- **Unity-gate:**
+  - **új *Support profile* lépés mindkét editoron:** a telepített Unity- és csomagverziókat a profilhoz méri;
+  - **új *Player quality check* lépés Unity 6-on;**
+  - **ítélet a riport végén:** a 4. fejezet hat feltétele, mindegyik a hozzá tartozó lépésekkel. Nem teljesül, ha a 2022.3 nem futott, ha valamelyik lépés elbukott, ha a tervet szándékosan elrontották vagy rendszereket kapcsoltak ki, illetve ha a terv nem a profil;
+  - utána a kézi munka és a profil, az ismert hibákkal.
+- **Valódi mérés, Unity 6.0.40f1, Direct3D11:**
+  - képidő: két futásban átlag 1,43 és 2,82 ms, 95%-os érték 2,86 és 15,33 ms, legrosszabb 21,67 és 168 ms. A legrosszabb értékek egyedi akadások a terhelt gépen; a büdzsé az átlagra vonatkozik;
+  - memória: 343 és 350 MB;
+  - mind a hat input-akciónak van kötése; a gamepadhez a referencia-terv nem ad gombot;
+  - a HUD három eleme a képernyőn belül van;
+  - **egy 2026-11-22-i, régebbi buildből származó mentés betöltődik.**
+- **Közben talált hibák:**
+  - az első futásban a memória 0 MB lett, mert a `Process.WorkingSet64` a Unity Mono alatt 0-t ad. Most a Unity `ProfilerRecorder`-számlálóit használja;
+  - batchmode-ban a képidő irreálisan kicsi volt (0,17 ms), mert a képek nem jelennek meg. Ezért a mérés ablakban fut. A riport jelzi, ha valaki mégis batchmode-ban mér.
+- **Változások:**
+  - a referencia-terv két büdzsét kapott (képidő és memória); emiatt az export 45 fájl;
+  - a planner által kért runtime-verzió 0.16.0;
+  - CHANGELOG és bridge-README frissítve.
+- **Ellenőrzés:**
+  - új [`tests/supportProfile.test.ts`](../tests/supportProfile.test.ts) (8 teszt): verzióösszevetés, a két editor csomagjai, a hiányzó vagy régi csomag, a profilon kívüli Unity, a profilillesztés, a büdzsék átváltása és a gate argumentumai, a „majdnem kész” ítélet teljesülő és nem teljesülő esetei, a gate riportja és a README;
+  - Readiness UI-teszt a profilra és az ismert hibákra;
+  - **teljes TS-kör: 1536/1536 zöld**; a typecheck és a lint is zöld;
+  - **Unity-gate: PASSED**, *Almost done base: MET*. Unity 6-on PlayMode 96/96, EditMode 66/67 (1 kihagyva), a self-test, a minőség-ellenőrzés, mind a 11 rendszer és a readiness rendben. 2022.3-on a profil, a fordítás és az EditMode 66/67 rendben. A runtime-verzió emelése után a gate-et újra lefuttattam, ismét zölden.
+- **Nem része, nyitott:**
+  - mérés valódi, gyengébb célgépen, és macOS- vagy Linux-player futtatása;
+  - a mentésverzió-váltás migrációs útjának gate-ellenőrzése (amikor a terv mentésverziója nő);
+  - a gamepaddel kezelhető UI;
+  - a 17. fázis kézi playtestje (a felhasználónál).
+
 ### 25. 2D és további motorok előkészítése — függőség: 3, 17
 
 - Ellenőrizzük, hogy a 3D-hez kötött runtime- és scene-kód nem szennyezte-e a semleges gameplay-szerződést. Készítsünk külön 2D képesség- és eltéréslistát; ne állítsunk 2D-támogatást elkészültnek.

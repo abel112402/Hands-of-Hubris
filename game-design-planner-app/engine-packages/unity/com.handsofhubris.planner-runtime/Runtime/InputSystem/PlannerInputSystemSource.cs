@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -8,7 +10,7 @@ namespace HoHPlanner.Runtime
     /// from the planned keys) and Interact. Compiles only when the Input System package is installed.
     /// </summary>
     [AddComponentMenu("Game Design Planner/Planner Input System Source")]
-    public sealed class PlannerInputSystemSource : MonoBehaviour, IPlannerMoveSource, IPlannerMenuSource, IPlannerCombatSource, IPlannerSaveSource
+    public sealed class PlannerInputSystemSource : MonoBehaviour, IPlannerMoveSource, IPlannerMenuSource, IPlannerCombatSource, IPlannerSaveSource, IPlannerInputCheck
     {
         public InputActionAsset Actions;
         public string Map = "Prototype";
@@ -44,6 +46,22 @@ namespace HoHPlanner.Runtime
             s.Map = map;
             s.Bind();
             return s;
+        }
+
+        /// <summary>The map's actions with their keyboard/mouse and gamepad paths (composite parts included), for the quality check.</summary>
+        public IReadOnlyList<PlannerInputBinding> Bindings
+        {
+            get
+            {
+                var m = Actions != null ? Actions.FindActionMap(Map) : null;
+                if (m == null) return new PlannerInputBinding[0];
+                return m.actions.Select(a => new PlannerInputBinding
+                {
+                    Action = a.name,
+                    Keyboard = a.bindings.Where(b => !b.isComposite && (b.effectivePath.StartsWith("<Keyboard>") || b.effectivePath.StartsWith("<Mouse>"))).Select(b => b.effectivePath).ToArray(),
+                    Gamepad = a.bindings.Where(b => !b.isComposite && b.effectivePath.StartsWith("<Gamepad>")).Select(b => b.effectivePath).ToArray(),
+                }).ToList();
+            }
         }
 
         void OnEnable() => Bind();

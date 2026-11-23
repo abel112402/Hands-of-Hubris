@@ -11,6 +11,9 @@ import {
   packagesOf,
   parseNUnit,
   readinessCheck,
+  profileStep,
+  qualityArgs,
+  almostDoneOf,
   renderMarkdown,
   uncaret,
   unityOutcome,
@@ -112,6 +115,7 @@ async function main(): Promise<number> {
     e.packages = packagesOf(read(`${e.project}/Packages/packages-lock.json`), (path) => { try { return (JSON.parse(read(`${path}/package.json`)) as { version?: string }).version } catch { return undefined } })
   }
   report.overall = overallOf(report.editors)
+  report.almostDone = almostDoneOf(report, read(`${work}/plan.hohplan.json`))
   fs.writeFileSync(`${work}/gate-report.json`, JSON.stringify(report, null, 2) + '\n')
   const md = renderMarkdown(report)
   fs.writeFileSync(`${work}/gate-report.md`, md)
@@ -198,6 +202,10 @@ async function gateEditor(e: EditorRun, c: Ctx) {
   await step('prepare', 'Prepare (URP asset, input handling)', ['project'], () => method('prepare', 'HoHPlanner.Bridge.Editor.PlannerCIProject.Prepare', ['-ignorecompilererrors']))
   await step('import', 'Import the export', ['export', 'prepare'], () => method('import', 'HoHPlanner.Bridge.Editor.PlannerCI.Import', ['-hohBundle', c.zip, '-ignorecompilererrors']))
   await step('validate', 'Compile and validate', ['import'], () => method('validate', 'HoHPlanner.Bridge.Editor.PlannerCI.Validate'))
+  // Phase 24: the editor and its packages against the support profile.
+  await step('profile', 'Support profile: Unity version and packages', ['validate'], async () =>
+    profileStep(e.version, packagesOf(read(`${P}/Packages/packages-lock.json`), (path) => { try { return (JSON.parse(read(`${path}/package.json`)) as { version?: string }).version } catch { return undefined } })),
+  )
   if (e.mode === 'compile') {
     await step('editmode', 'EditMode tests', ['validate'], () => tests('EditMode'))
     return
@@ -225,6 +233,47 @@ async function gateEditor(e: EditorRun, c: Ctx) {
     if (!r) return { status: 'failed', detail: `no self-test report (exit code ${code})`, log: `${logs}/selftest.log` }
     const j = JSON.parse(r) as { passed: boolean; checks: { name: string; passed: boolean; detail: string }[] }
     return { status: j.passed && code === 0 ? 'passed' : 'failed', detail: j.checks.map((x) => `${x.passed ? '✓' : '✗'} ${x.name}`).join('; '), log: `${logs}/selftest.log` }
+  })
+  // 11b. Phase 24: the player's quality check — frame time and memory against the plan's budgets, input, the HUD on
+  // screen, and saves of earlier builds (kept per save version under <work>/golden-saves) loading in this one.
+  await step('quality', 'Player quality check (frame time, memory, input, HUD, earlier saves)', ['player'], async () => {
+    if (!(platform === 'Windows' && process.platform === 'win32')) return { status: 'skipped', detail: `a ${platform} player does not run on this machine` }
+    const settings = read(`${P}/ProjectSettings/ProjectSettings.asset`)
+    const company = /\bcompanyName: (.*)/.exec(settings)?.[1].trim() || 'DefaultCompany'
+    const product = /\bproductName: (.*)/.exec(settings)?.[1].trim() || P.split('/').pop()!
+    const saves = `${slash(os.homedir())}/AppData/LocalLow/${company}/${product}/saves`
+    const saveVersion = Number(/"version":\s*(\d+),\s*"manualSlots"/.exec(c.planText)?.[1] ?? 1)
+    const golden = `${c.work}/golden-saves/save-v${saveVersion}`
+    fs.mkdirSync(golden, { recursive: true })
+    fs.mkdirSync(saves, { recursive: true })
+    const notes: string[] = []
+    const sav = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.sav')).sort() : [])
+    if (!sav(golden).length) {
+      // The first time: a save an earlier build of this project left (not one of the gate's own).
+      for (const f of sav(saves).filter((f) => !f.startsWith('hoh-'))) {
+        fs.copyFileSync(`${saves}/${f}`, `${golden}/earlier-${f}`)
+        notes.push(`kept ${f} of ${(fs.statSync(`${saves}/${f}`) as unknown as { mtime: Date }).mtime.toISOString().slice(0, 10)} as an earlier build's save`)
+      }
+    }
+    const earlier = sav(golden)
+    const slots = earlier.map((f, i) => {
+      fs.copyFileSync(`${golden}/${f}`, `${saves}/hoh-golden-${i + 1}.sav`)
+      return `hoh-golden-${i + 1}`
+    })
+    const q = qualityArgs(c.planText)
+    const file = `${logs}/quality.json`
+    if (fs.existsSync(file)) fs.rmSync(file, { force: true })
+    const code = await run(exePath, ['-screen-fullscreen', '0', '-screen-width', '1280', '-screen-height', '720', '-hohQualityTest', '-hohQualityReport', file, '-hohSaveSlot', 'hoh-quality', ...(slots.length ? ['-hohLoadSlot', slots.join(',')] : []), ...q.args, '-logFile', `${logs}/quality.log`])
+    if (!earlier.length && fs.existsSync(`${saves}/hoh-quality.sav`)) {
+      fs.copyFileSync(`${saves}/hoh-quality.sav`, `${golden}/build-${new Date().toISOString().slice(0, 10)}.sav`)
+      notes.push('no earlier save yet: this build\'s save is kept for the next runs')
+    }
+    for (const f of sav(saves).filter((f) => f.startsWith('hoh-golden-') || f === 'hoh-quality.sav')) fs.rmSync(`${saves}/${f}`, { force: true })
+    const r = read(file)
+    if (!r) return { status: 'failed', detail: `no quality report (exit code ${code})`, log: `${logs}/quality.log` }
+    const j = JSON.parse(r) as { passed: boolean; checks: { name: string; passed: boolean; detail: string }[] }
+    const detail = [...j.checks.map((x) => `${x.passed ? '✓' : '✗'} ${x.name}: ${x.detail}`), ...(q.budgets.length ? [`budgets: ${q.budgets.join(', ')}`] : ['the plan has no frame time or memory budget']), ...notes].join('; ')
+    return { status: j.passed && code === 0 && earlier.length > 0 ? 'passed' : 'failed', detail: earlier.length ? detail : `${detail}; no earlier save was loaded`, log: `${logs}/quality.log` }
   })
   // 12. Save/load: the generated PlayMode test and the player self-test.
   await step('saveload', 'Save and load into a fresh game', ['playmode'], async () => {

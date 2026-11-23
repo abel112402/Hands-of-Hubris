@@ -7,6 +7,7 @@ import { PROTOTYPE_SYSTEMS, type PrototypeSystem } from '../src/modules/technica
 import { EVIDENCE, SCENE_TESTS } from '../src/core/engine/evidence'
 import { applyReport, parseReport } from '../src/core/engine/report'
 import { readiness, STAGES } from '../src/core/engine/readiness'
+import { ALMOST_DONE, checkPackages, playerBudgets, profileFit, SUPPORT_PROFILE, supportMarkdown } from '../src/core/engine/supportProfile'
 import type { NodeFs } from './nodeFolder'
 
 /**
@@ -40,7 +41,8 @@ export type StepStatus = 'passed' | 'failed' | 'blocked' | 'skipped'
 export type Step = { id: string; title: string; status: StepStatus; detail: string; seconds: number; log?: string }
 export type EditorRun = { editor: string; version: string; mode: 'full' | 'compile'; project: string; packages: Record<string, string>; steps: Step[] }
 export type Coverage = { system: string; ok: boolean; tests: string[]; self: string[]; why?: string }
-export type GateReport = { startedAt: string; plan: string; breaks: string[]; without?: string[]; systems?: string[]; editors: EditorRun[]; coverage?: Coverage[]; handWork?: string; overall: 'passed' | 'failed' | 'blocked' }
+export type AlmostDone = { profile: string; met: boolean; criteria: { text: string; ok: boolean; evidence: string }[]; notes: string[] }
+export type GateReport = { startedAt: string; plan: string; breaks: string[]; without?: string[]; systems?: string[]; editors: EditorRun[]; coverage?: Coverage[]; handWork?: string; almostDone?: AlmostDone; overall: 'passed' | 'failed' | 'blocked' }
 
 // ---- pure parts (tested in tests/unityGate.test.ts) ----
 
@@ -251,6 +253,53 @@ export function readinessCheck(planText: string, reportText: string): { ok: bool
   }
 }
 
+/** Phase 24: an editor and its installed packages against the support profile. */
+export function profileStep(editorVersion: string, packages: Record<string, string>): { status: StepStatus; detail: string } {
+  const c = checkPackages(editorVersion, packages)
+  if (!c.line) return { status: 'failed', detail: `Unity ${editorVersion} is not in the profile (${SUPPORT_PROFILE.editors.map((e) => e.label).join(', ')})` }
+  const bad = c.packages.filter((x) => !x.ok)
+  const detail = [`Unity ${editorVersion}${c.editorOk ? '' : ' (too old)'}`, ...c.packages.map((x) => `${x.ok ? '✓' : '✗'} ${x.label} ${x.have ?? 'missing'} (${x.need})`)].join('; ')
+  return { status: c.editorOk && !bad.length ? 'passed' : 'failed', detail }
+}
+
+/** Phase 24: the quality check's arguments from the plan: its frame time and memory budgets for the platform. */
+export function qualityArgs(planText: string): { args: string[]; budgets: string[] } {
+  const { project } = deserializeProject(planText)
+  const platform = prototypeProfile(project).platform ?? 'Windows'
+  const b = playerBudgets(project, platform)
+  return {
+    args: [...(b.frameMs !== undefined ? ['-hohFrameBudgetMs', String(Math.round(b.frameMs * 1000) / 1000)] : []), ...(b.memoryMb !== undefined ? ['-hohMemoryBudgetMb', String(Math.round(b.memoryMb))] : [])],
+    budgets: b.used,
+  }
+}
+
+/**
+ * Phase 24: whether the run shows the “almost done base” of chapter 4 for the support profile: every criterion's steps
+ * passed in the reference editor (Unity 6, full) and the floor (2022.3 LTS), and the plan is the profile.
+ */
+export function almostDoneOf(r: GateReport, planText?: string): AlmostDone {
+  const reference = r.editors.find((e) => e.mode === 'full' && e.version.startsWith('6000'))
+  const floor = r.editors.find((e) => e.version.startsWith('2022.3'))
+  const notes: string[] = []
+  if (!reference) notes.push('Unity 6 (the reference) did not run all of the gate.')
+  if (!floor) notes.push('Unity 2022.3 LTS (the lowest supported version) did not run: the profile is not shown to hold there.')
+  if (r.breaks.length) notes.push(`The plan was broken on purpose (${r.breaks.join(', ')}).`)
+  if (r.without?.length) notes.push(`Systems were turned off (${r.without.join(', ')}).`)
+  if (planText) {
+    const fit = profileFit(deserializeProject(planText).project)
+    if (!fit.fits) notes.push(`The plan is not the profile: ${fit.differences.join('; ')}.`)
+  }
+  const passed = (e: EditorRun | undefined, ids: string[]) => ids.map((id) => ({ id, ok: !!e && e.steps.some((s) => s.id === id && s.status === 'passed') }))
+  const criteria = ALMOST_DONE.map((c) => {
+    const ref = passed(reference, c.reference)
+    const low = passed(floor, c.floor)
+    const all = [...ref, ...low]
+    const missing = [...ref.filter((x) => !x.ok).map((x) => `${x.id} (Unity 6)`), ...low.filter((x) => !x.ok).map((x) => `${x.id} (2022.3)`)]
+    return { text: c.text, ok: all.every((x) => x.ok), evidence: missing.length ? `not shown: ${missing.join(', ')}` : [...new Set(all.map((x) => x.id))].join(', ') }
+  })
+  return { profile: SUPPORT_PROFILE.label, met: notes.length === 0 && criteria.every((c) => c.ok), criteria, notes }
+}
+
 /** The report as Markdown, for a CI summary or a pull request. */
 export function renderMarkdown(r: GateReport): string {
   const icon = (s: StepStatus) => ({ passed: '✅', failed: '❌', blocked: '⛔', skipped: '➖' })[s]
@@ -269,7 +318,15 @@ export function renderMarkdown(r: GateReport): string {
     for (const c of r.coverage) lines.push(`| ${c.system} | ${c.ok ? '✅' : '❌ ' + (c.why ?? '')} | ${c.tests.join(', ') || '—'} | ${c.self.join(', ') || '—'} |`)
     lines.push('')
   }
+  if (r.almostDone) {
+    const a = r.almostDone
+    lines.push(`## Almost done base: ${a.met ? 'MET' : 'NOT MET'} for ${a.profile}`, '', '| Criterion (chapter 4) | Shown | Evidence |', '|---|---|---|')
+    for (const c of a.criteria) lines.push(`| ${c.text} | ${c.ok ? '✅' : '❌'} | ${c.evidence} |`)
+    lines.push('')
+    if (a.notes.length) lines.push(...a.notes.map((n) => `- ${n}`), '')
+  }
   if (r.handWork) lines.push(r.handWork.replace(/^\n?## /, '## ').trim(), '')
+  lines.push(supportMarkdown('##').trim(), '')
   return lines.join('\n')
 }
 

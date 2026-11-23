@@ -56,4 +56,12 @@ describe('Readiness panel', () => {
     useStore.getState().undo()
     expect(verifications(useStore.getState().project).inventory).toBeUndefined()
   })
+
+  it('shows the support profile and the known issues (phase 24)', async () => {
+    const panel = await open(withReport(buildReferenceSlice()))
+    const d = within(panel).getByLabelText('Support profile and known issues')
+    expect(d.textContent).toContain('this plan is the profile')
+    expect(within(d).getAllByRole('listitem').length).toBeGreaterThan(5)
+    expect(within(d).getByRole('list', { name: 'Known issues' }).textContent).toContain('Unity 2022.3 LTS is checked by importing')
+  })
 })

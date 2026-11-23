@@ -4,6 +4,7 @@ import { readiness, setVerified, STAGE_LABEL, STAGES, versionText, type StageSta
 import type { Project } from '../../core/model/types'
 import { useStore } from '../../core/store/store'
 import { placeOf } from './prototypePanel'
+import { KNOWN_ISSUES, profileFit, SUPPORT_PROFILE } from '../../core/engine/supportProfile'
 
 /**
  * Engine export › Readiness (plans/UNITY_PLAYABLE_GAME_GENERATION_PLAN.md, phase 23): per chosen system whether it is
@@ -48,6 +49,36 @@ function TodoItem({ project, t }: { project: Project; t: Todo }) {
         {t.lastChecked && <> · Last checked: {t.lastChecked}</>}
       </div>
     </li>
+  )
+}
+
+/** Phase 24: the support profile the “almost done base” is stated for, whether this plan is it, and the known issues. */
+function ProfileDetails({ project }: { project: Project }) {
+  const fit = profileFit(project)
+  return (
+    <details aria-label="Support profile and known issues">
+      <summary>
+        Support profile: {SUPPORT_PROFILE.label} — {fit.fits ? 'this plan is the profile' : 'this plan is outside it'} · {KNOWN_ISSUES.length} known issues
+      </summary>
+      {!fit.fits && <p className="engine-note">Outside the profile: {fit.differences.join('; ')}. The gate’s checks do not cover it.</p>}
+      <ul>
+        {SUPPORT_PROFILE.editors.map((e) => (
+          <li key={e.line}>
+            <strong>{e.label}</strong>: {e.checks}.
+          </li>
+        ))}
+        <li>Packages: {SUPPORT_PROFILE.packages.map((pk) => `${pk.label} ≥ ${pk.min['2022']} (2022.3) / ${pk.min['6000']} (Unity 6)`).join(', ')}.</li>
+      </ul>
+      <strong>Known issues</strong>
+      <ul aria-label="Known issues">
+        {KNOWN_ISSUES.map((k, i) => (
+          <li key={i}>
+            {k.kind === 'bug' ? 'Bug: ' : ''}
+            {k.text}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -137,6 +168,7 @@ export function ReadinessPanel({ project, engine }: { project: Project; engine: 
           </ul>
         )}
       </details>
+      {engine === 'unity' && <ProfileDetails project={project} />}
       <p className="muted">The status is read from the plan and the engine report; it never changes the plan. Only “checked by hand” is kept, with the version you checked.</p>
     </section>
   )

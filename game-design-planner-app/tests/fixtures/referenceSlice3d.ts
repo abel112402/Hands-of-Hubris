@@ -312,6 +312,11 @@ export function buildReferenceSlice(): Project {
     locations: [IDS.location, IDS.cave],
     scene: IDS.scene,
   })
+  // Phase 24: the performance budgets the built player is measured against on the target platform.
+  set(p, 'technical.performance', 'budgets', [
+    { id: 'refBudFrame', name: 'Frame time', platform: 'Windows', metric: 'Frame time', target: 16.7, unit: 'ms', key: 'perf.frame_time' },
+    { id: 'refBudMemory', name: 'Memory', platform: 'Windows', metric: 'Memory', target: 2048, unit: 'MB', key: 'perf.memory' },
+  ])
   set(p, 'technical.save', 'save', { requirements: 'One manual slot.', format: 'Compressed JSON', versioning: 'Save version with migrations.', autosave: '', performance: '', version: 1, manualSlots: 1, autoSlots: 0 })
   set(p, 'technical.save', 'parts', [
     { id: 'refSpPlayr', name: 'Player', module: IDS.module, since: 1, notes: 'Position and facing.', state: 'Player position' },

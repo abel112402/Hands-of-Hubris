@@ -193,6 +193,8 @@ It writes `gate-report.json` and `gate-report.md` (Unity version, packages, each
 
 **Readiness**: after the tests, `PlannerCI.Report` writes the report, and the planner's own readiness must read every chosen system as generated, wired, compiled and tested on this export (“playable”; checking by hand is a person's step). The same report with one failing test must read as not playable, and a changed plan as out of date. The report is copied to `logs-<version>/hoh-engine-report.json`.
 
+**Quality and the support profile** (phase 24): per editor a step checks the Unity version and the URP, Input System, Test Framework and Newtonsoft versions against the support profile (Unity 6 and 2022.3 LTS; the export README’s *Support profile and known issues*). On Unity 6 the built player runs its quality check (`-hohQualityTest`, in a 1280×720 window that is open for about ten seconds, vertical sync off while timing): the frame time and memory against the plan’s Technical › Performance budgets for its platform, a keyboard binding for every action the chosen systems read, the HUD’s bound elements on screen, and the saves of earlier builds loading — kept per save version under `<work>/golden-saves/save-v<N>/` (the first run takes a save an earlier build left, or keeps this build’s). The report ends with the *almost done base* verdict for the profile — each criterion of the plan’s chapter 4 with the steps that show it, not met when 2022.3 did not run or the plan was changed on purpose — and the known issues.
+
 #### Manual playtest
 
 The automated gate cannot judge feel and readability, so the extended gate also needs one person to play the built player (`<work>/build-<version>/Game.exe`, windowed, without `-hohSelfTest`). For the reference slice:

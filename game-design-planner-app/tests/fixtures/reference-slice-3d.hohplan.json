@@ -6217,7 +6217,26 @@
     "technical.performance": {
       "moduleVersion": 1,
       "data": {
-        "budgets": [],
+        "budgets": [
+          {
+            "id": "refBudFrame",
+            "name": "Frame time",
+            "platform": "Windows",
+            "metric": "Frame time",
+            "target": 16.7,
+            "unit": "ms",
+            "key": "perf.frame_time"
+          },
+          {
+            "id": "refBudMemory",
+            "name": "Memory",
+            "platform": "Windows",
+            "metric": "Memory",
+            "target": 2048,
+            "unit": "MB",
+            "key": "perf.memory"
+          }
+        ],
         "techniques": {},
         "bottlenecks": []
       }

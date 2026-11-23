@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- The player quality check (`PlannerQualityCheck`, `-hohQualityTest`, report with `-hohQualityReport`): after a warm-up it times the frames (mean, 95th percentile, worst) while the camera sweeps the level and takes the memory in use, against `-hohFrameBudgetMs` / `-hohMemoryBudgetMb` (the plan’s budgets, passed by the gate); checks that every action the chosen systems read has a keyboard binding (`IPlannerInputCheck`, implemented by `PlannerInputSystemSource`); that the HUD’s bound elements are on screen; that saves of earlier builds load (`-hohLoadSlot a,b`); and saves this build’s game for later builds (`-hohSaveSlot`).
+
 ## 0.15.0
 
 - Player progression (`PlannerProgression`, id “progression”): XP from completed quests (`PlannerQuestCompleted.Xp`) and defeated enemies (`PlannerEnemyDefeated.Xp`), levels by the plan's XP table up to the cap, skill and stat points per level (counted); `PlannerLevelUp`; an on-screen level label. Saved as `PlannerStateKind.Progression`.
