@@ -37,7 +37,7 @@ type Child = { on(e: 'close', f: (code: number | null) => void): void; on(e: 'er
 const cp = (await import('node:child_process' as string)) as { spawn(cmd: string, args: string[], o: { stdio: string }): Child }
 const fs = (await import('node:fs' as string)) as NodeFs & { copyFileSync(a: string, b: string): void; appendFileSync(p: string, t: string): void }
 const os = (await import('node:os' as string)) as { homedir(): string }
-const zlib = (await import('node:zlib' as string)) as { deflateSync(b: Uint8Array): Uint8Array }
+const zlib = (await import('node:zlib' as string)) as { deflateSync(b: Uint8Array): Uint8Array; gunzipSync(b: Uint8Array): Uint8Array }
 
 const slash = (p: string) => p.replace(/\\/g, '/')
 const say = (l: string) => process.stdout.write(l + '\n')
@@ -131,6 +131,20 @@ function bad(message: string): number {
   return 2
 }
 
+/** The version a save file says it has (gzip or plain JSON), or undefined. The same folder holds other plans' saves. */
+function saveVersionOf(bytes: Uint8Array): number | undefined {
+  try {
+    const raw = bytes[0] === 0x1f && bytes[1] === 0x8b ? zlib.gunzipSync(bytes) : bytes
+    const v = (JSON.parse(new TextDecoder().decode(raw)) as { version?: unknown }).version
+    return typeof v === 'number' ? v : undefined
+  } catch {
+    return undefined
+  }
+}
+function saveVersionOfFile(path: string) {
+  return saveVersionOf((fs as unknown as { readFileSync(p: string): Uint8Array }).readFileSync(path))
+}
+
 type Ctx = { exe: string; app: string; work: string; zip: string; planText: string; change: ((p: never) => void) | null; systems: string[] }
 
 /** The evidence per chosen system from a full editor's PlayMode results and the player's self-test report. */
@@ -212,7 +226,17 @@ async function gateEditor(e: EditorRun, c: Ctx) {
   }
   // 5–9. The prototype scene, Build Settings, tests.
   await step('scene', 'Build the prototype scene', ['validate'], () => method('scene', 'HoHPlanner.Bridge.Editor.PlannerPrototypeScene.CI'))
-  await step('buildScenes', 'Build Settings scenes', ['scene'], () => method('buildScenes', 'HoHPlanner.Bridge.Editor.PlannerCI.BuildScenes'))
+  // A plan with roadmap phases names the phase: the one called Prototype (else the first). Planned scenes that have no
+  // scene asset yet are a note, not a failure, once the prototype scene is in the Build Settings.
+  await step('buildScenes', 'Build Settings scenes', ['scene'], async () => {
+    let r = await method('buildScenes', 'HoHPlanner.Bridge.Editor.PlannerCI.BuildScenes')
+    const phases = /is not one of (.*)\.\s*$/m.exec(r.text ?? '')?.[1]?.split(', ')
+    if (phases?.length) r = await method('buildScenes', 'HoHPlanner.Bridge.Editor.PlannerCI.BuildScenes', ['-plannerPhase', phases.find((x) => /prototype/i.test(x)) ?? phases[0]])
+    const settings = /Build Settings[^:]*: (.*)\./.exec(r.text ?? '')?.[1] ?? ''
+    const missing = /No scene asset yet for: (.*)\./.exec(r.text ?? '')?.[1]
+    if (r.status === 'failed' && missing && settings.includes('/Prototype/')) return { status: 'passed', detail: `${settings}; planned, no scene asset yet: ${missing}`, log: r.log }
+    return r
+  })
   await step('editmode', 'EditMode tests', ['validate'], () => tests('EditMode'))
   await step('playmode', 'PlayMode tests (generated scene tests included)', ['scene'], () => tests('PlayMode'))
   // 10–11. A player for the plan's platform, and its self-test.
@@ -250,7 +274,7 @@ async function gateEditor(e: EditorRun, c: Ctx) {
     const sav = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.sav')).sort() : [])
     if (!sav(golden).length) {
       // The first time: a save an earlier build of this project left (not one of the gate's own).
-      for (const f of sav(saves).filter((f) => !f.startsWith('hoh-'))) {
+      for (const f of sav(saves).filter((f) => !f.startsWith('hoh-') && saveVersionOfFile(`${saves}/${f}`) === saveVersion)) {
         fs.copyFileSync(`${saves}/${f}`, `${golden}/earlier-${f}`)
         notes.push(`kept ${f} of ${(fs.statSync(`${saves}/${f}`) as unknown as { mtime: Date }).mtime.toISOString().slice(0, 10)} as an earlier build's save`)
       }

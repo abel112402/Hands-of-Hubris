@@ -3,7 +3,7 @@
   "v": 1,
   "engine": {
     "id": "unity",
-    "adapterVersion": 21
+    "adapterVersion": 22
   },
   "generator": {
     "app": "Game Design Planner",
@@ -109,7 +109,7 @@
   "files": [
     {
       "path": "README.md",
-      "hash": "9dfd892e"
+      "hash": "dd3e0539"
     },
     {
       "path": "CREDITS.md",
@@ -389,47 +389,47 @@
     },
     {
       "path": "Unity/Scripts/Generated/ItemDefinition.cs",
-      "hash": "276b1e5a"
+      "hash": "db86c67d"
     },
     {
       "path": "Unity/Scripts/Generated/BuildingDefinition.cs",
-      "hash": "bc507cf9"
+      "hash": "2ed8fb24"
     },
     {
       "path": "Unity/Scripts/Generated/NpcNeedDefinition.cs",
-      "hash": "6532fd08"
+      "hash": "d6132659"
     },
     {
       "path": "Unity/Scripts/Generated/RecipeRecord.cs",
-      "hash": "ce5c45eb"
+      "hash": "5dd9e70c"
     },
     {
       "path": "Unity/Scripts/Generated/EnemyDefinition.cs",
-      "hash": "844995fd"
+      "hash": "a5c61280"
     },
     {
       "path": "Unity/Scripts/Generated/QuestRecord.cs",
-      "hash": "cd5bc466"
+      "hash": "09b168c9"
     },
     {
       "path": "Unity/Scripts/Generated/Enums.cs",
-      "hash": "f090caa8"
+      "hash": "3b98dd9d"
     },
     {
       "path": "Unity/Scripts/Generated/Ids.cs",
-      "hash": "a57f4ee5"
+      "hash": "18b328b0"
     },
     {
       "path": "Unity/Scripts/Generated/Formulas.cs",
-      "hash": "822f355c"
+      "hash": "6036b057"
     },
     {
       "path": "Unity/Scripts/Generated/Classes/IDamageable.Generated.cs",
-      "hash": "3f989c98"
+      "hash": "d9a91a45"
     },
     {
       "path": "Unity/Scripts/Generated/Classes/NeedChangedEvent.Generated.cs",
-      "hash": "7443e90d"
+      "hash": "648c141a"
     },
     {
       "path": "Unity/Scripts/Classes/CoreEvents/NeedChangedEvent.cs",
@@ -437,7 +437,7 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/Health.Generated.cs",
-      "hash": "200d00ce"
+      "hash": "8e7011a1"
     },
     {
       "path": "Unity/Scripts/Classes/GameplayPlayer/Health.cs",
@@ -445,7 +445,7 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/CinderPlayerController.Generated.cs",
-      "hash": "ea015ad3"
+      "hash": "a3820a32"
     },
     {
       "path": "Unity/Scripts/Classes/GameplayPlayer/CinderPlayerController.cs",
@@ -453,7 +453,7 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/NpcBrain.Generated.cs",
-      "hash": "eee69adc"
+      "hash": "04cfecc7"
     },
     {
       "path": "Unity/Scripts/Classes/SimulationNpc/NpcBrain.cs",
@@ -461,15 +461,15 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/NeedState.Generated.cs",
-      "hash": "5f32e7e8"
+      "hash": "f9f8d55b"
     },
     {
       "path": "Unity/Scripts/Generated/Classes/NpcMood.Generated.cs",
-      "hash": "1518a642"
+      "hash": "ac36aa81"
     },
     {
       "path": "Unity/Scripts/Generated/Classes/TownLedger.Generated.cs",
-      "hash": "843bb7be"
+      "hash": "c24cffed"
     },
     {
       "path": "Unity/Scripts/Classes/SimulationTown/TownLedger.cs",
@@ -477,7 +477,7 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/SaveService.Generated.cs",
-      "hash": "2e6cf854"
+      "hash": "1d338e9d"
     },
     {
       "path": "Unity/Scripts/Classes/PersistenceSave/SaveService.cs",
@@ -485,7 +485,7 @@
     },
     {
       "path": "Unity/Scripts/Generated/Classes/HealthBar.Generated.cs",
-      "hash": "3b11f388"
+      "hash": "43a4a927"
     },
     {
       "path": "Unity/Scripts/Classes/UiHud/HealthBar.cs",

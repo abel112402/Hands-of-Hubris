@@ -69,7 +69,11 @@ namespace HoHPlanner.Runtime
         public IReadOnlyList<string> DependsOn => Array.Empty<string>();
 
         /// <summary>The hour of the day, 0–24.</summary>
-        public float Hour { get; private set; }
+        public float Hour => (float)hour;
+
+        // Kept in double: at a high frame rate one frame of a long day is below a float's precision near the hour, and
+        // the clock would run slow.
+        double hour;
         public int Day { get; private set; } = 1;
         public PlannerDayPhase Phase => current;
         public float MonsterStrength => current != null ? current.MonsterStrength : 1f;
@@ -94,20 +98,22 @@ namespace HoHPlanner.Runtime
         void Update()
         {
             if (runtime == null) return;
-            var h = Hour + Time.deltaTime * HoursPerSecond;
+            var h = hour + (double)Time.deltaTime * HoursPerSecond;
             var d = Day;
-            while (h >= 24f)
+            while (h >= 24.0)
             {
-                h -= 24f;
+                h -= 24.0;
                 d++;
             }
-            Set(h, d);
+            SetExact(h, d);
         }
 
         /// <summary>Sets the clock (a loaded game, a test); the light and the phase follow at once.</summary>
-        public void Set(float hour, int day)
+        public void Set(float hour, int day) => SetExact(hour, day);
+
+        void SetExact(double value, int day)
         {
-            Hour = ((hour % 24f) + 24f) % 24f;
+            hour = ((value % 24.0) + 24.0) % 24.0;
             Day = Mathf.Max(1, day);
             var phase = Phases.FirstOrDefault(p => p.Contains(Hour));
             if (Sun != null) Sun.intensity = sunIntensity * (phase != null ? phase.Visibility : 100f) / 100f;

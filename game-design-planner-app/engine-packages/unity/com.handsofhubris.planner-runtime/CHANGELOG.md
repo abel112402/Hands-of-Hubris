@@ -3,6 +3,7 @@
 ## 0.16.0
 
 - The player quality check (`PlannerQualityCheck`, `-hohQualityTest`, report with `-hohQualityReport`): after a warm-up it times the frames (mean, 95th percentile, worst) while the camera sweeps the level and takes the memory in use, against `-hohFrameBudgetMs` / `-hohMemoryBudgetMb` (the plan’s budgets, passed by the gate); checks that every action the chosen systems read has a keyboard binding (`IPlannerInputCheck`, implemented by `PlannerInputSystemSource`); that the HUD’s bound elements are on screen; that saves of earlier builds load (`-hohLoadSlot a,b`); and saves this build’s game for later builds (`-hohSaveSlot`).
+- `PlannerClock` keeps the hour in double precision: at a high frame rate one frame of a long day (e.g. 24 minutes) was below a float's precision and the clock ran slow.
 
 ## 0.15.0
 
