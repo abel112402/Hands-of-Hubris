@@ -1,4 +1,5 @@
 import type { Entity, Project } from '../model/types'
+import { OTHER_ENGINES, portability } from './portability'
 import { dataList, sourceOf } from '../dataDriven'
 import {
   PROTOTYPE_DIMENSIONS,
@@ -345,6 +346,13 @@ export function prototypeReport(p: Project, engine: EngineId): PrototypeReport {
     for (const r of questRules(p).rules.filter((x) => !x.completeWhen))
       issues.push({ level: 'warning', code: 'proto.questTextOnly', field: r.quest, where: { doc: 'design.story', section: 'quests', id: r.quest, field: 'collectItems' }, message: `Playable prototype: ${r.name} has no typed goal (Goal: hold these items), so it never completes by playing; its objectives stay text.` })
   for (const g of invalid) issues.push({ level: g.level, code: 'proto.dataInvalid', field: g.code, where: g.where, message: `Playable prototype: ${g.message}` })
+
+  // Phase 25: a 2D plan or another engine gets a diagnosis of what carries over and what is missing (export README).
+  const port = portability(profile.dimension, profile.systems, engine)
+  if (port.twoD)
+    issues.push({ level: 'info', code: 'proto.twoD', field: 'dimension', where: where('dimension'), message: `Playable prototype: 2D is not supported yet. Of the chosen systems, ${port.systems.filter((x) => !x.needs.length).length} carry over as they are and ${port.systems.filter((x) => x.needs.length).length} need 2D work; the export README lists what is missing.` })
+  if (port.otherEngine)
+    issues.push({ level: 'info', code: 'proto.otherEngine', where: where(), message: `Playable prototype: ${OTHER_ENGINES[port.otherEngine].label} has no prototype runtime; the Unity runtime does not carry over. The export README lists what it would need.` })
 
   const playable = wanted && systems.length > 0 && !issues.some((i) => i.level === 'error') && systems.every((s) => s.level === 'executable' || s.level === 'template')
   const blocking = issues.filter((i) => i.level === 'error').length

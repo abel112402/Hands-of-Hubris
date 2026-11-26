@@ -9,7 +9,8 @@ import { getAdapter } from './adapters'
 import { ENGINE_TARGETS } from './target'
 import { buildIR, type EngineIR, type EngineIssue, type IrSchema } from './ir'
 import { ENGINE_FORMAT, ENGINE_FORMAT_VERSION, fnv1a, manifestJsonSchema, UNITY_RUNTIME, type EngineManifest } from './manifest'
-import { prototypeReport, type PrototypeReport, type SupportLevel } from './capabilities'
+import { CAPABILITIES, prototypeReport, type PrototypeReport, type SupportLevel } from './capabilities'
+import { portability, portabilityMarkdown } from './portability'
 import { mapFile } from './irGameplay'
 import { handWork, handWorkMarkdown } from './handWork'
 import { supportMarkdown } from './supportProfile'
@@ -70,13 +71,15 @@ function prototypeReadme(r: PrototypeReport): string {
   const pr = r.profile
   const profile = [pr.dimension, pr.perspective, pr.renderPipeline, pr.platform].map((x) => x ?? 'not chosen').join(', ')
   const blocking = r.issues.filter((i) => i.level === 'error').map((i) => `- ${i.message}`)
+  // Phase 25: for a 2D plan or another engine, what a playable prototype would still need.
+  const port = portabilityMarkdown(portability(pr.dimension, pr.systems, r.engine), (id) => CAPABILITIES.find((c) => c.id === id)?.label ?? id)
   return `
 ## Playable prototype
 
 **${r.playable ? 'Playable' : 'Not playable yet'}.** Profile: ${profile}.
 
 ${r.systems.length ? r.systems.map((s) => `- **${s.label}** — ${LEVEL_TEXT[s.level]}.${s.missing.length ? ` Missing: ${s.missing.map((m) => m.what.toLowerCase()).join('; ')}.` : ''}`).join('\n') : '- No system chosen.'}
-${blocking.length ? `\nBlocking:\n\n${blocking.join('\n')}\n` : ''}`
+${blocking.length ? `\nBlocking:\n\n${blocking.join('\n')}\n` : ''}${port}`
 }
 
 function readme(ir: EngineIR, engine: EngineId, adapter: EngineAdapter | undefined, schemas: IrSchema[]): string {

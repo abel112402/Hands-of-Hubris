@@ -1488,6 +1488,40 @@ Minden fázis önálló, tesztelhető változásként szállítandó. A megadott
 - Godot/Unreal esetén külön terv és tényleges engine-en belüli futtatás szükséges; a Unity runtime nem automatikusan hordozható.
 - **Kész, ha:** egy 2D irányú terv exportja támogatottsági diagnózist ad, és a 2D megvalósítás tényleges feltételei dokumentáltak.
 
+**Állapot (2026-11-26): kész.** Egy 2D-s terv exportja támogatottsági diagnózist ad, és nem kap „játszható” jelzést; a Godot- és Unreal-export ugyanígy. A 2D-s megvalósítás és a más motorok tényleges feltételei a [PROTOTYPE_2D_AND_OTHER_ENGINES.md](PROTOTYPE_2D_AND_OTHER_ENGINES.md) fájlban vannak dokumentálva. A 2D-t semmi nem nevezi elkészültnek.
+
+- **Szerződés-audit** ([`portability.ts`](../src/core/engine/portability.ts), `CONTRACT`). Az IR `gameplay` részének minden mezője besorolást kapott:
+  - **semleges:** szabályok, ID-k, térképegységek;
+  - **semleges, méterben:** 2D-ben világegységként olvasandó;
+  - **3D-profilhoz kötött:** a third-person kamera távolsága és magassága, valamint a helyszínek x/z elrendezése és mérete; mindegyikhez meg van adva a 2D-s megfelelő.
+  - **Eredmény:** a szerződésbe nem került motorspecifikus elem. Nincs benne Unity-típus, prefab, NavMesh, CharacterController, collider vagy render pipeline; ezt teszt ellenőrzi a referencián és a Cinderholm-prototípuson. Új IR-mező kimarad a besorolásból, a teszt elbukik.
+  - A 3D-profilos mezőket nem írtam át, mert az a Unity-exportot törné; a 2D profil bevezetésekor kapnak megfelelőt.
+- **Runtime-audit** (`RUNTIME`): a Unity runtime minden fájlja (a tesztsegédek kivételével) besorolást kapott, és a besorolást a teszt a forrásból ellenőrzi:
+  - **semleges, 20 fájl:** nincs bennük tér (`Vector3`, `.position`, `.z`, fizika, kamera, fény);
+  - **talajsíkos, 11 fájl:** pozíciót és x/z távolságot használnak, de 3D-fizikát, navigációt vagy kamerát nem;
+  - **3D-s, 5 fájl:** mozgás, játékos, third-person kamera, NavMesh, ellenfél.
+  - Minden nem semleges fájlhoz meg van adva a 2D-s pótlás.
+- **2D képesség- és eltéréslista** (`TWO_D`), rendszerenként azzal, mi vihető át és mi hiányzik:
+  - **változatlanul átvihető:** inventory, questek, crafting, párbeszéd, fejlődés;
+  - **2D-munkát igényel:** mozgás, interakció, mentés, harc, kereskedés, idő;
+  - **3D-ben sem támogatott:** település.
+  - Az öt előfeltétel sorrendben (`TWO_D_PREREQUISITES`): 2D profil, 2D-s pályaépítő, 2D-s runtime-változatok, a szerződés 2D-s megfelelői, majd bizonyítás 2D-s referenciatervvel és gate-tel.
+- **Diagnózis az exportban:**
+  - **2D-s terv:** a meglévő blokkoló hiba (*Dimension 2D is not supported*) mellett info-diagnózis jelenik meg (`proto.twoD`, „… 5 carry over as they are and 6 need 2D work …”). Az export README új *What a playable prototype here would need* szakasza rendszerenként felsorolja, mi vihető át és mi hiányzik, majd az előfeltételeket;
+  - **Godot/Unreal célmotor:** info-diagnózis (`proto.otherEngine`) jelenik meg, és a README felsorolja, mi kellene az adott motorhoz;
+  - **Unity 3D:** a diagnózis és a szakasz nem jelenik meg.
+- **Godot és Unreal:** a dokumentum leírja, mi kell hozzájuk:
+  - motorspecifikus runtime ugyanabból a szerződésből;
+  - scene- vagy pályaépítő, input és HUD;
+  - motoron belül futó tesztek és gate;
+  - külön terv.
+  - A Unity runtime nem hordozható; a viselkedés specifikációjaként a Unity-oldali tesztek szolgálnak.
+- **A Unity-út változatlan:** a referencia és a Cinderholm-prototípus Unity-exportja összevetve azonos azzal, amit az utolsó, sikeres gate-futás importált. Ezért a Unity-gate-et nem futtattam újra.
+- **Ellenőrzés:**
+  - új [`tests/portability.test.ts`](../tests/portability.test.ts) (8 teszt): szerződés-lefedettség és szókincs, runtime-besorolás a forrásból, a 2D-s lista, a 2D-s terv diagnózisa és README-je, valamint Godot és Unreal;
+  - **teljes TS-kör: 1550/1550 zöld**; a typecheck és a lint is.
+- **Nem része, nyitott:** maga a 2D-s megvalósítás (a dokumentum öt lépése) és a Godot/Unreal-runtime, mindegyik külön tervvel.
+
 ## 6. Függőségek és mérföldkövek
 
 ```text
