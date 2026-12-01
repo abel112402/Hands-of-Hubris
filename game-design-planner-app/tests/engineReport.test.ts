@@ -8,7 +8,12 @@ import { DATA_DOC } from '../src/core/dataDriven'
 import type { Project } from '../src/core/model/types'
 
 const fs: { readFileSync: (path: string, enc: string) => string } = await import('node:fs' as string)
-const cinderholm = () => deserializeProject(fs.readFileSync('examples/cinderholm.hohplan.json', 'utf8')).project
+/** The example without the engine report it was saved with, so each test starts from “no report yet”. */
+const cinderholm = () => {
+  const p = deserializeProject(fs.readFileSync('examples/cinderholm.hohplan.json', 'utf8')).project
+  delete p.meta.engine?.report
+  return p
+}
 
 /** A report as the Unity bridge writes it: every record, every third one incomplete; classes half written. */
 function report(p: Project, extra: Record<string, unknown> = {}) {
@@ -84,9 +89,10 @@ describe('engine report', () => {
     const p = cinderholm()
     expect(collectHints(makeContext(p, { docId: DATA_DOC })).some((h) => h.ruleId.startsWith('engine.'))).toBe(false)
     applyReport(p, parseReport(JSON.stringify(report(p)), p).report)
-    const data = collectHints(makeContext(p, { docId: DATA_DOC })).filter((h) => h.ruleId.startsWith('engine.'))
+    // engine.suggestions is covered in engineSuggestions.test.ts
+    const data = collectHints(makeContext(p, { docId: DATA_DOC })).filter((h) => h.ruleId.startsWith('engine.') && h.ruleId !== 'engine.suggestions')
     expect(data.map((h) => [h.ruleId, h.params?.count])).toEqual([['engine.incomplete', 25]])
-    const arch = collectHints(makeContext(p, { docId: ARCH_DOC })).filter((h) => h.ruleId.startsWith('engine.'))
+    const arch = collectHints(makeContext(p, { docId: ARCH_DOC })).filter((h) => h.ruleId.startsWith('engine.') && h.ruleId !== 'engine.suggestions')
     expect(arch.map((h) => [h.ruleId, h.params?.count])).toEqual([['engine.classes', 5]])
     const changed = structuredClone(p) // the store gives every edit a new project object
     changed.documents['design.items'].data.items[0].value = 999

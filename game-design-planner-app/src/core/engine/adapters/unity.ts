@@ -2,6 +2,12 @@ import { camel, pascal, uniqueNames, type EmittedFile, type EngineAdapter, type 
 import { words } from '../../coding'
 import type { FormulaNode } from '../formulaAst'
 import type { ClassKind } from '../../classes'
+import { setupFiles } from './unitySetup'
+import { channelFiles, checkFiles, consoleFile, telemetryFile, testsAsmdef, type UnityNames } from './unityExtras'
+import { architectureTest, audioFiles, budgetFiles } from './unityPolish'
+import { saveFiles, sceneFiles, storyFiles } from './unityContent'
+import { inputFiles, inputIssues, stateMachineFiles, uiFiles } from './unityScaffold'
+import { gameplayFiles, gameplayIssues, prototypeInputMap, wantsPlayer } from './unityGameplay'
 import type { EngineIR, EngineIssue, IrClass, IrEnum, IrFormat, IrMethod, IrSchema, NeutralType } from '../ir'
 
 /** Unity 6 adapter: C# ScriptableObjects (native format) or [Serializable] record classes (JSON, CSV), enums, ID constants and formulas. */
@@ -201,7 +207,7 @@ function idsFile(ir: EngineIR): string {
 }
 
 const PREC: Record<string, number> = { '+': 1, '-': 1, '*': 2, '/': 2 }
-function csExpr(n: FormulaNode, params: Map<string, string>): string {
+export function csExpr(n: FormulaNode, params: Map<string, string>): string {
   const prec = (x: FormulaNode) => (x.k === 'bin' && x.op !== '^' ? PREC[x.op] : x.k === 'neg' ? 3 : 4)
   switch (n.k) {
     case 'num':
@@ -366,22 +372,46 @@ function classFiles(ir: EngineIR): EmittedFile[] {
     ...(needsOwnFile(c) ? [{ path: ownFilePath(c), content: classOwnFile(ir, c) }] : []),
   ])
   // Which file belongs to which planner class, so the engine package can report each class's state back.
-  const index = ir.classes.map((c) => ({ plannerId: c.id, name: c.name, kind: c.kind, generated: `Unity/${generatedFilePath(c)}`, own: needsOwnFile(c) ? `Unity/${ownFilePath(c)}` : null, methods: c.methods.length }))
+  const index = ir.classes.map((c) => ({ plannerId: c.id, name: c.name, kind: c.kind, generated: `Unity/${generatedFilePath(c)}`, own: needsOwnFile(c) ? `Unity/${ownFilePath(c)}` : null, ownFiles: needsOwnFile(c) ? [`Unity/${ownFilePath(c)}`] : [], tokens: [className(c)], methods: c.methods.length }))
   return ir.classes.length ? [...files, { path: 'Scripts/Generated/classes.json', content: JSON.stringify(index, null, 2) + '\n' }] : files
 }
 
 /** One assembly for the generated code and your class files, so a partial class can span both. */
 function asmdef(ir: EngineIR): string {
   const root = projectNamespace(ir)
-  return JSON.stringify({ name: root, rootNamespace: root, references: [], autoReferenced: true }, null, 2) + '\n'
+  // A playable prototype's generated code uses the planner runtime package (the export's manifest requires it).
+  return JSON.stringify({ name: root, rootNamespace: root, references: wantsPlayer(ir) ? ['HoHPlanner.Runtime'] : [], autoReferenced: true }, null, 2) + '\n'
+}
+
+/** The generated EditMode tests (data checks, architecture guard) and, when there is one, their assembly. */
+/** Quest graph, save system and scenes; the tests among them go with the other tests. */
+const content = (ir: EngineIR) => [...storyFiles(ir, names(ir)), ...saveFiles(ir, names(ir)), ...sceneFiles(ir, names(ir))]
+
+function tests(ir: EngineIR): EmittedFile[] {
+  const files = [...checkFiles(ir, names(ir)), ...architectureTest(ir, names(ir)), ...content(ir).filter((f) => f.path.startsWith('Tests/'))]
+  return files.length ? [testsAsmdef(names(ir)), ...files] : []
+}
+
+function names(ir: EngineIR): UnityNames {
+  return {
+    root: projectNamespace(ir),
+    ns: namespaceOf(ir),
+    schemaType: schemaTypeName,
+    field: (s, planner) => fieldNames(s)[s.fields.findIndex((f) => f.name === planner)],
+    identifier: (ws) => identifier(ws, 'method'),
+    csString,
+  }
 }
 
 export const unity: EngineAdapter = {
   id: 'unity',
   label: 'Unity',
   language: 'C#',
-  version: 3,
+  version: 22,
   root: 'Unity',
+  ownDir: 'Scripts/Classes/',
+  generatedDirs: ['Scripts/Generated/', 'ProjectFiles/', 'Tests/', 'Input/', 'UI/'],
+  classIndex: 'Scripts/Generated/classes.json',
   reservedWords: CS_KEYWORDS,
   typeName,
   identifier,
@@ -394,10 +424,22 @@ export const unity: EngineAdapter = {
       { path: `${dir}Ids.cs`, content: idsFile(ir) },
       { path: `${dir}Formulas.cs`, content: formulasFile(ir) },
       ...classFiles(ir),
+      ...setupFiles(ir, projectNamespace(ir), (ws) => identifier(ws, 'type').replace(/^@/, '')),
+      ...consoleFile(ir, names(ir)),
+      ...tests(ir),
+      ...channelFiles(ir, names(ir)),
+      ...telemetryFile(ir, names(ir)),
+      ...inputFiles(ir, names(ir), [prototypeInputMap(ir)].filter((m): m is Record<string, unknown> => m !== null)),
+      ...gameplayFiles(ir, names(ir)),
+      ...uiFiles(ir, names(ir)),
+      ...stateMachineFiles(ir, names(ir)),
+      ...budgetFiles(ir, names(ir)),
+      ...audioFiles(ir, names(ir)),
+      ...content(ir).filter((f) => !f.path.startsWith('Tests/')),
     ]
   },
   checks(ir): EngineIssue[] {
-    const out: EngineIssue[] = []
+    const out: EngineIssue[] = [...inputIssues(ir), ...gameplayIssues(ir)]
     for (const s of ir.schemas) {
       const base = identifier(s.words, 'type')
       if (UNITY_TYPES.has(base)) out.push({ level: 'info', code: 'unity.typeName', schema: s.id, message: `${s.name}: the type is called ${schemaTypeName(s)} so it does not hide Unity's ${base}.` })

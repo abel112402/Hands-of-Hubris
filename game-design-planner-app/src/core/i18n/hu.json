@@ -761,6 +761,22 @@
       "title": "Ellenőrzés nélküli sémák",
       "body": "{{count}} sémának nincs validátora és írott szabálya sem: {{names}}."
     },
+    "engineBudgetOver": {
+      "title": "Büdzsé feletti mért érték a motorban",
+      "body": "A(z) {{engine}} mérése szerint {{count}} büdzsé a cél fölött van: {{names}}. Profilozd, vagy igazítsd a célt, ha a büdzsé volt rossz."
+    },
+    "balanceDataCheck": {
+      "title": "Adatellenőrzésen kívüli rekordok",
+      "body": "{{count}} adatellenőrzés {{records}} rekordot talál a tartományán kívül: {{names}}. Javítsd az értékeket a tartalom-tervezőkben, vagy a tartományt, ha a szabály változott; a motor tesztjei ugyanígy elbuknának."
+    },
+    "engineMetricOutOfRange": {
+      "title": "Tartományon kívüli mért értékek",
+      "body": "A(z) {{engine}} játéktesztjeiben {{count}} mérőszám esett az elfogadható tartományán kívül: {{names}}. Hangold, vagy igazítsd a tartományt, ha a cél változott."
+    },
+    "engineSuggestions": {
+      "title": "A motor státuszváltásokat javasol",
+      "body": "A(z) {{engine}} {{count}} státusz előreléptetését javasolja: {{names}}. Nézd át a Data schemas › Engine export nézetben."
+    },
     "engineIncomplete": {
       "title": "Befejezendő rekordok a motorban",
       "body": "A(z) {{engine}} szerint {{count}} rekord hiányos vagy még nincs assetje: {{names}}. Állítsd be ott a sprite-okat vagy prefabokat, vagy töltsd ki a hiányzó tervezői mezőket."
@@ -1181,7 +1197,9 @@
       "formula": "Képlet és gazdaság",
       "summary": "Összefoglaló / Markdown",
       "docs": "Kérdés a dokumentációról",
-      "hint": "Tipp magyarázata"
+      "hint": "Tipp magyarázata",
+      "prototype": "Típusos szabályok a prototípushoz",
+      "code": "Kód egy bővítési ponthoz"
     },
     "scope": {
       "none": "Semmi",
@@ -1209,8 +1227,16 @@
       "formula": "Mit ellenőrizzen vagy javítson?",
       "summary": "Opcionális fókusz",
       "docs": "Kérdésed a dokumentációról",
-      "hint": "Opcionális kiegészítő kérdés"
+      "hint": "Opcionális kiegészítő kérdés",
+      "prototype": "Amire figyelni kell, pl. „a jutalmak legyenek kicsik”",
+      "code": "Mit csináljon az osztály, pl. „egy kar, ami kinyitja a pinceajtót”"
     },
+    "prototypeHint": "Csak a prototípus hiányai mennek el: szöveges questcélok, viselkedés nélküli ellenfelek, sor nélküli NPC-k, áru nélküli kereskedők.",
+    "extensionPoint": "Bővítési pont",
+    "noGaps": "A prototípusnak nincs olyan hiánya, amit típusos szabály töltene ki.",
+    "edit": "Szerkesztés",
+    "editInvalid": "Érvénytelen érték",
+    "codeHint": "A kód ellenőrizetlen javaslatként kerül a tervbe (Technical › AI Systems › Code suggestions), és .cs.txt-ként exportálódik, amit a Unity nem fordít le. Használat előtt nézd át, fordítsd, teszteld, és ellenőrizd a függőségeit és a licencét.",
     "errors": {
       "auth": "Az API kulcsot elutasították.",
       "rateLimit": "Elérted a korlátot vagy kvótát.",
@@ -1220,7 +1246,8 @@
       "aborted": "Megszakítva.",
       "budget": "Elérted a költséglimitet.",
       "server": "Szolgáltatói hiba.",
-      "config": "Konfigurációs probléma."
+      "config": "Konfigurációs probléma.",
+      "offline": "Nincs hálózat. Semmi nem ment el; a tervező AI nélkül is működik."
     },
     "settingsTitle": "AI beállítások",
     "securityNote": "Az AI opcionális. Az API kulcsod csak a böngésző memóriájában él: újratöltéskor elvész, és soha nem kerül a projektbe, az autosave-be, exportba vagy tárolóba. A kérések közvetlenül a böngésződből mennek a választott szolgáltatóhoz. Használj költséglimites kulcsot. Az AI csak javasolhat; jóváhagyásod nélkül semmi nem módosul.",

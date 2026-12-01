@@ -5,6 +5,7 @@ import { dataList, sourceOf } from '../dataDriven'
 import { buildIR } from './ir'
 import { fnv1a } from './manifest'
 import { countOf } from '../text'
+import { EVIDENCE, isEvidenceOf } from './evidence'
 
 /**
  * hoh-engine-report: what the engine project says about the plan (written by the engine-side package, e.g. the Unity
@@ -17,6 +18,8 @@ export const MAX_REPORT_BYTES = 20 * 1024 * 1024
 
 export const RECORD_STATUSES = ['implemented', 'incomplete', 'missing', 'deprecated'] as const
 export const CLASS_STATUSES = ['implemented', 'stub', 'missing'] as const
+export const TEST_RESULTS = ['passed', 'failed', 'skipped'] as const
+export type TestResult = (typeof TEST_RESULTS)[number]
 export type RecordStatus = (typeof RECORD_STATUSES)[number]
 export type ClassStatus = (typeof CLASS_STATUSES)[number]
 
@@ -57,9 +60,18 @@ export const reportSchema = z.object({
     .max(20_000)
     .default([]),
   metrics: z
-    .array(z.object({ key: str(200), value: z.number().finite(), samples: z.number().int().min(0).optional(), build: str(100).optional() }))
+    .array(z.object({ key: str(200), value: z.number().finite(), samples: z.number().int().min(0).optional(), min: z.number().finite().optional(), max: z.number().finite().optional(), build: str(100).optional() }))
     .max(10_000)
     .default([]),
+  /** Readiness (phase 23): whether the engine project's scripts compiled when the report was written. Absent in older reports. */
+  compiled: z.boolean().optional(),
+  /** The last result of each test in the engine project, with when it ran and the export (ir hash) it ran on. */
+  tests: z
+    .array(z.object({ name: str(300), result: z.enum(TEST_RESULTS), at: str(40).default(''), irHash: str(16).default(''), message: str(300).optional() }))
+    .max(20_000)
+    .default([]),
+  /** The prototype scene: built from the current export or not, and which chosen systems are wired into it. */
+  prototype: z.object({ scene: str(500), upToDate: z.boolean(), wired: z.array(str(40)).max(50).default([]), note: str(500).optional() }).optional(),
 })
 export type EngineReport = z.infer<typeof reportSchema>
 
@@ -72,7 +84,15 @@ export const storedReportSchema = z.object({
   irHash: z.string().optional(),
   records: z.record(z.string(), z.object({ s: z.enum(RECORD_STATUSES), k: z.string(), sc: z.string(), i: z.array(z.string()).optional() })),
   classes: z.record(z.string(), z.object({ s: z.enum(CLASS_STATUSES), todo: z.number(), m: z.number() })),
-  metrics: z.array(z.object({ key: z.string(), value: z.number(), samples: z.number().optional(), build: z.string().optional() })),
+  metrics: z.array(z.object({ key: z.string(), value: z.number(), samples: z.number().optional(), min: z.number().optional(), max: z.number().optional(), build: z.string().optional() })),
+  /** Status suggestions the user dismissed (core/engine/suggestions); cleared by the next report. */
+  dismissed: z.array(z.string()).optional(),
+  compiled: z.boolean().optional(),
+  /** Test full name → last result, when it ran, the export it ran on, and the failure message. */
+  tests: z.record(z.string(), z.object({ r: z.enum(TEST_RESULTS), at: z.string(), h: z.string(), m: z.string().optional() })).optional(),
+  prototype: z.object({ scene: z.string(), upToDate: z.boolean(), wired: z.array(z.string()), note: z.string().optional() }).optional(),
+  /** Per prototype system, the last report in which all its tests passed: kept from report to report. */
+  lastPassed: z.record(z.string(), z.object({ at: z.string(), irHash: z.string() })).optional(),
 })
 export type StoredReport = z.infer<typeof storedReportSchema>
 
@@ -127,6 +147,7 @@ function contentEntities(p: Project): Entity[] {
 /** Stores the report (only entries the plan knows). Call inside `useStore.mutate`. */
 export function applyReport(p: Project, report: EngineReport, now = new Date().toISOString()): StoredReport {
   const known = knownIds(p)
+  const before = storedReport(p)
   const stored: StoredReport = {
     engine: report.engine,
     engineVersion: report.engineVersion,
@@ -139,8 +160,32 @@ export function applyReport(p: Project, report: EngineReport, now = new Date().t
   }
   for (const r of report.records) if (known.records.has(r.plannerId)) stored.records[r.plannerId] = { s: r.status, k: r.key, sc: r.schema, ...(r.issues.length && { i: r.issues.slice(0, 5) }) }
   for (const c of report.classes) if (known.classes.has(c.plannerId)) stored.classes[c.plannerId] = { s: c.status, todo: c.todo, m: c.methods }
+  if (report.compiled !== undefined) stored.compiled = report.compiled
+  if (report.prototype) stored.prototype = { scene: report.prototype.scene, upToDate: report.prototype.upToDate, wired: report.prototype.wired, ...(report.prototype.note && { note: report.prototype.note }) }
+  if (report.tests.length) {
+    stored.tests = {}
+    for (const t of report.tests) stored.tests[t.name] = { r: t.result, at: t.at, h: t.irHash, ...(t.message && { m: t.message }) }
+  }
+  const lastPassed = { ...before?.lastPassed, ...passedSystems(stored) }
+  if (Object.keys(lastPassed).length) stored.lastPassed = lastPassed
   p.meta.engine = { ...p.meta.engine, report: stored }
   return stored
+}
+
+/**
+ * The systems whose generated scene tests all passed on one export in this report (at least one ran, none failed),
+ * with the newest run and that export: what “last checked version” shows when a later run fails.
+ */
+export function passedSystems(r: Pick<StoredReport, 'tests'>): Record<string, { at: string; irHash: string }> {
+  const out: Record<string, { at: string; irHash: string }> = {}
+  const tests = Object.entries(r.tests ?? {})
+  for (const system of Object.keys(EVIDENCE)) {
+    const mine = tests.filter(([name]) => isEvidenceOf(system, name)).map(([, t]) => t)
+    const ran = mine.filter((t) => t.r !== 'skipped')
+    if (!ran.length || ran.some((t) => t.r === 'failed') || new Set(ran.map((t) => t.h)).size !== 1 || !ran[0].h) continue
+    out[system] = { at: ran.map((t) => t.at).sort().at(-1)!, irHash: ran[0].h }
+  }
+  return out
 }
 
 const cache = new WeakMap<object, StoredReport | null>()

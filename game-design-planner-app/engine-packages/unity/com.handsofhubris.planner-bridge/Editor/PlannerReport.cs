@@ -17,6 +17,9 @@ namespace HoHPlanner.Bridge.Editor
     {
         public const string FileName = "hoh-engine-report.json";
 
+        /// <summary>The prototype part of the report (set by the prototype scene builder when the runtime package is installed).</summary>
+        public static Func<string, JObject> Prototype;
+
         /// <summary>Builds and writes the report. Returns its path.</summary>
         public static string Write(string root = null)
         {
@@ -33,7 +36,10 @@ namespace HoHPlanner.Bridge.Editor
             if (!File.Exists(manifestPath)) throw new PlannerImportException($"No planner export in {root} (hoh-engine.json is missing).");
             var manifest = PlannerManifest.Parse(File.ReadAllText(manifestPath));
             manifest.FileHashes.TryGetValue("ir/engine-ir.json", out var irHash);
-            return new JObject
+            // Readiness (plans/UNITY_PLAYABLE_GAME_GENERATION_PLAN.md, phase 23): whether the scripts compile now, what the
+            // prototype scene wires, and the last result of every test, each with the export it ran on.
+            var prototype = Prototype?.Invoke(root);
+            var report = new JObject
             {
                 ["format"] = "hoh-engine-report",
                 ["v"] = 1,
@@ -44,8 +50,43 @@ namespace HoHPlanner.Bridge.Editor
                 ["irHash"] = irHash ?? "",
                 ["records"] = Records(root, manifest),
                 ["classes"] = Classes(root),
-                ["metrics"] = new JArray(),
+                ["metrics"] = Metrics(),
+                ["compiled"] = !EditorUtility.scriptCompilationFailed,
+                ["tests"] = PlannerTestLog.ToReport(PlannerTestLog.Load()),
             };
+            if (prototype != null) report["prototype"] = prototype;
+            return report;
+        }
+
+/// <summary>
+        /// Playtest measurements: PlannerMetrics (the mean of each key, with its sample count, spread and build) and the
+        /// generated Telemetry log added up (PlannerTelemetry). A key recorded both ways keeps the PlannerMetrics value.
+        /// A telemetry count (&lt;event&gt;.count) is reported as how many times the event was logged.
+        /// </summary>
+        /// <summary>Where the generated PlannerBudgets saves the measured performance budgets.</summary>
+        public const string BudgetsFile = "hoh-planner-budgets.json";
+
+        private static JArray Metrics()
+        {
+            var output = new JArray();
+            var all = PlannerMetrics.Load().ToDictionary(m => m.key, StringComparer.Ordinal);
+            // The performance budgets measured by the generated PlannerBudgets (same file format).
+            foreach (var b in PlannerMetrics.Load(System.IO.Path.Combine(Application.persistentDataPath, BudgetsFile)))
+                if (!all.ContainsKey(b.key)) all[b.key] = b;
+            foreach (var t in PlannerTelemetry.Summaries())
+                if (!all.ContainsKey(t.key)) all[t.key] = t;
+            foreach (var m in all.Values.OrderBy(m => m.key, StringComparer.Ordinal))
+            {
+                var count = m.key.EndsWith(".count", StringComparison.Ordinal) && !PlannerMetrics.Load().Any(x => x.key == m.key);
+                var o = new JObject { ["key"] = m.key, ["value"] = count ? m.samples : Math.Round(m.Mean, 4), ["samples"] = m.samples, ["build"] = m.build ?? "" };
+                if (!count)
+                {
+                    o["min"] = m.min;
+                    o["max"] = m.max;
+                }
+                output.Add(o);
+            }
+            return output;
         }
 
         private static JObject Record(string plannerId, string schema, string key, string status, string assetPath = null, IEnumerable<string> issues = null)

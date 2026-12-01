@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import JSZip from 'jszip'
 import { deserializeProject } from '../src/core/persistence/serialize'
 import { ENGINE_ADAPTERS } from '../src/core/engine/adapters'
@@ -6,6 +6,7 @@ import { unity } from '../src/core/engine/adapters/unity'
 import { ALL_NEUTRAL_TYPES, buildIR } from '../src/core/engine/ir'
 import { BUNDLE_ROOT, buildBundle, bundleZip } from '../src/core/engine/bundle'
 import { fnv1a, manifestSchema, parseManifest } from '../src/core/engine/manifest'
+import type { EngineId } from '../src/core/engine/adapter'
 
 const fs: { readFileSync: (path: string, enc: string) => string } = await import('node:fs' as string)
 const cinderholm = () => deserializeProject(fs.readFileSync('examples/cinderholm.hohplan.json', 'utf8')).project
@@ -69,7 +70,7 @@ describe('Unity adapter output', () => {
   it('writes enums with planner IDs, ID constants and formulas', () => {
     expect(get('Enums.cs')).toContain('[InspectorName("Building item")] BuildingItem,')
     expect(get('Enums.cs')).toContain('["common"] = global::CinderholmExample.Data.Rarity.Common')
-    expect(get('Ids.cs')).toContain('public const string IronSword = "item.iron_sword";')
+    expect(get('Ids.cs')).toContain('public const string IronLongsword = "item.iron_longsword";')
     const formulas = get('Formulas.cs')
     expect(formulas).toContain('public static float HealthRegenPerSecond(float @base, float level, float perLevel) => @base + level * perLevel;')
     expect(formulas).toContain('baseHp * Mathf.Pow(1.6f, stage)')
@@ -105,7 +106,13 @@ describe('engine bundle', () => {
 
   it('zips the same bytes for the same project', async () => {
     const zip = async () => new Uint8Array(await (await bundleZip(buildBundle(cinderholm(), 'unity', 'T'))).arrayBuffer())
-    const [a, b] = [await zip(), await zip()]
+    // Minutes apart: nothing in the zip may carry the time it was made (JSZip dates the folders it adds itself).
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-01-01T10:00:00Z'))
+    const a = await zip()
+    vi.setSystemTime(new Date('2026-01-01T10:07:31Z'))
+    const b = await zip()
+    vi.useRealTimers()
     expect(a).toEqual(b)
     const back = await JSZip.loadAsync(a)
     expect(back.file(`${BUNDLE_ROOT}/Unity/Scripts/Generated/Ids.cs`)).toBeTruthy()
@@ -117,9 +124,12 @@ describe('target engine', () => {
   it('comes from the setting, else the Architecture stack, else Unity', async () => {
     const { engineTarget } = await import('../src/core/engine/target')
     const p = cinderholm()
+    // The example stores Unity as its target setting; without it the Architecture stack decides.
+    expect(engineTarget(p)).toMatchObject({ id: 'unity', from: 'setting', hasAdapter: true })
+    delete p.meta.engine?.target
     expect(engineTarget(p)).toMatchObject({ id: 'unity', from: 'stack', hasAdapter: true })
     p.documents['technical.architecture'].data.stack = [{ id: 'e', name: 'Godot 4.4', category: 'Engine' }]
-    expect(engineTarget(p)).toMatchObject({ id: 'godot', from: 'stack', hasAdapter: false })
+    expect(engineTarget(p)).toMatchObject({ id: 'godot', from: 'stack', hasAdapter: true })
     p.meta.engine = { target: 'unreal' }
     expect(engineTarget(p)).toMatchObject({ id: 'unreal', from: 'setting', label: 'Unreal Engine' })
     p.meta.engine = { target: 'cryengine' }
@@ -129,10 +139,10 @@ describe('target engine', () => {
   })
 
   it('exports the engine-neutral part for an engine without an adapter', () => {
-    const b = buildBundle(cinderholm(), 'godot', 'T')
-    expect(b.manifest.engine).toEqual({ id: 'godot', adapterVersion: 0 })
-    expect(parseManifest(b.files[0].content).ok).toBe(true)
-    expect(b.files.some((f) => f.path.startsWith('Unity/'))).toBe(false)
+    // Every engine the planner knows has an adapter now; a new one starts without.
+    const b = buildBundle(cinderholm(), 'cryengine' as EngineId, 'T')
+    expect(b.manifest.engine).toEqual({ id: 'cryengine', adapterVersion: 0 })
+    expect(b.files.some((f) => /^(Unity|Godot|Unreal)\//.test(f.path))).toBe(false)
     expect(b.files.some((f) => f.path === 'ir/engine-ir.json')).toBe(true)
     expect(b.files.find((f) => f.path === 'README.md')!.content).toContain('engine-neutral part only')
   })

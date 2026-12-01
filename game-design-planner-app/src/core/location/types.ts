@@ -49,13 +49,15 @@ export type MapObject = {
   /** Left out of the player version of an export. */
   secret?: true
   light?: { radius: number; color?: string; intensity?: number }
-  spawn?: { role: SpawnRole; refId?: string; count?: number }
+  /** `route`: for an enemy, the id of a line on the same map (a path, a road) it patrols. */
+  spawn?: { role: SpawnRole; refId?: string; count?: number; route?: string }
 }
 export type NewMapObject = Omit<MapObject, 'id'>
 
 export const ROAD_RANKS = ['main', 'street', 'alley'] as const
 export type RoadRank = (typeof ROAD_RANKS)[number]
-export const SPAWN_ROLES = ['enemy', 'npc', 'merchant', 'boss'] as const
+/** `player`: where the player starts. `item`: an item lying here to pick up (`refId` = Items & Crafting item, `count` = amount). */
+export const SPAWN_ROLES = ['enemy', 'npc', 'merchant', 'boss', 'player', 'item'] as const
 export type SpawnRole = (typeof SPAWN_ROLES)[number]
 export const ZONE_KINDS = ['residential', 'market', 'industrial', 'military', 'sacred'] as const
 export type ZoneKind = (typeof ZONE_KINDS)[number]

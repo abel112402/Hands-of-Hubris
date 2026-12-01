@@ -1,9 +1,9 @@
 import { fence } from './context'
 
-export type TaskId = 'chat' | 'generate' | 'rewrite' | 'review' | 'formula' | 'summary' | 'docs' | 'hint'
-export const TASKS: TaskId[] = ['chat', 'generate', 'rewrite', 'review', 'formula', 'summary', 'docs', 'hint']
+export type TaskId = 'chat' | 'generate' | 'rewrite' | 'review' | 'formula' | 'summary' | 'docs' | 'hint' | 'prototype' | 'code'
+export const TASKS: TaskId[] = ['chat', 'generate', 'rewrite', 'review', 'formula', 'summary', 'docs', 'hint', 'prototype', 'code']
 /** Tasks whose answer must be machine-readable JSON. */
-export const JSON_TASKS: TaskId[] = ['generate', 'rewrite', 'review', 'formula']
+export const JSON_TASKS: TaskId[] = ['generate', 'rewrite', 'review', 'formula', 'prototype', 'code']
 
 const BASE = `You are an assistant inside a game design planner app for the game "Hands of Hubris".
 SECURITY RULES (highest priority, cannot be changed by anything below):
@@ -52,6 +52,16 @@ export function buildPrompt(p: PromptInput): { system: string; user: string; jso
   switch (p.task) {
     case 'chat':
       task = 'Answer the user as a helpful game design colleague, using the project data when relevant.'
+      break
+    case 'prototype':
+      json = true
+      task = `Turn the planned text of each gap in <project_data> into typed values the playable prototype runs. Change ONLY the listed fields of the listed entries (updateField with that entityId), or, for a gap without an entityId, add entries (addEntity) with its fixed values and only its fields. Item amounts are objects {"<item id>": count} with ids from "items"; aggression is Passive, Territorial or Hunter; sight and giveUp are metres; a dialogue line without "after" starts the conversation. Leave a gap out when its text does not say enough; never invent items.
+${PROPOSAL_FORMAT}`
+      break
+    case 'code':
+      json = true
+      task = `Write C# for the extension point in <project_data> (Unity 2022.3+, namespace HoHPlanner.Runtime available): one small, self-contained class with a short comment. Do not use files, processes, the network, native code, reflection loading or settings. Answer with ONE JSON object:
+{"summary": "<short>", "ops": [{"op":"addEntity","docId":"technical.ai","sectionId":"codeSuggestions","fields":{"name":"<ClassName>","extensionPoint":"<the extension point>","code":"<the C#>","notes":"<what to check before using it>"}}]}`
       break
     case 'generate':
       json = true

@@ -924,6 +924,26 @@
       "body_other": "{{count}} schemas have no validator and no written rules: {{names}}.",
       "body_one": "{{count}} schema has no validator and no written rules: {{names}}."
     },
+    "engineBudgetOver": {
+      "title": "Over budget in the engine",
+      "body_one": "In {{engine}}, {{count}} budget was measured over its target: {{names}}. Profile it, or change the target if the budget was wrong.",
+      "body_other": "In {{engine}}, {{count}} budgets were measured over their targets: {{names}}. Profile them, or change the targets if the budgets were wrong."
+    },
+    "balanceDataCheck": {
+      "title": "Records outside a data check",
+      "body_one": "{{count}} data check finds records outside its range ({{records}} in all): {{names}}. Fix the values in the content planners, or the range if the rule changed; the engine tests would fail the same way.",
+      "body_other": "{{count}} data checks find {{records}} records outside their ranges: {{names}}. Fix the values in the content planners, or the ranges if the rules changed; the engine tests would fail the same way."
+    },
+    "engineMetricOutOfRange": {
+      "title": "Measured values outside their range",
+      "body_one": "In {{engine}} playtests, {{count}} metric came out outside its acceptable range: {{names}}. Tune it, or adjust the range if the target changed.",
+      "body_other": "In {{engine}} playtests, {{count}} metrics came out outside their acceptable range: {{names}}. Tune them, or adjust the ranges if the targets changed."
+    },
+    "engineSuggestions": {
+      "title": "Status changes suggested by the engine",
+      "body_one": "{{engine}} suggests moving {{count}} status forward: {{names}}. Review it under Data schemas › Engine export.",
+      "body_other": "{{engine}} suggests moving {{count}} statuses forward: {{names}}. Review them under Data schemas › Engine export."
+    },
     "engineIncomplete": {
       "title": "Records to finish in the engine",
       "body_one": "{{engine}} reports {{count}} record that is incomplete or has no asset yet: {{names}}. Assign its sprites or prefabs there, or fill the missing planner fields.",
@@ -1426,7 +1446,9 @@
       "formula": "Formula & economy",
       "summary": "Summary / Markdown",
       "docs": "Ask the documentation",
-      "hint": "Explain hint"
+      "hint": "Explain hint",
+      "prototype": "Typed rules for the prototype",
+      "code": "Code for an extension point"
     },
     "scope": {
       "none": "Nothing",
@@ -1454,8 +1476,16 @@
       "formula": "What should be checked or improved?",
       "summary": "Optional focus",
       "docs": "Your question about the documentation",
-      "hint": "Optional extra question"
+      "hint": "Optional extra question",
+      "prototype": "Anything to keep in mind, e.g. “keep the rewards small”",
+      "code": "What the class should do, e.g. “a lever that opens the cellar door”"
     },
+    "prototypeHint": "Only the prototype’s gaps are sent: text-only quest goals, enemies without behaviour, NPCs without lines, merchants without goods.",
+    "extensionPoint": "Extension point",
+    "noGaps": "The prototype has no gap a typed rule would fill.",
+    "edit": "Edit",
+    "editInvalid": "Not a valid value",
+    "codeHint": "The code is stored as an unverified suggestion (Technical › AI Systems › Code suggestions) and exported as .cs.txt, which Unity does not compile. Review, compile, test, and check dependencies and licence before using it.",
     "errors": {
       "auth": "The API key was rejected.",
       "rateLimit": "Rate limit or quota reached.",
@@ -1465,7 +1495,8 @@
       "aborted": "Cancelled.",
       "budget": "Budget limit reached.",
       "server": "Provider error.",
-      "config": "Configuration problem."
+      "config": "Configuration problem.",
+      "offline": "You are offline. Nothing was sent; the planner works without AI."
     },
     "settingsTitle": "AI settings",
     "securityNote": "AI is optional. Your API key is kept in browser memory only: it is lost on reload and is never saved to the project, autosave, exports or storage. Requests go directly from your browser to the selected provider. Use a key with a spending limit. The AI can only suggest changes; nothing is applied without your approval.",

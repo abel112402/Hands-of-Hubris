@@ -5,7 +5,10 @@
     "name": "Cinderholm (example)",
     "createdAt": "2026-09-07T09:00:00.000Z",
     "updatedAt": "2026-11-20T09:00:00.000Z",
-    "appVersion": "0.1.0"
+    "appVersion": "0.1.0",
+    "engine": {
+      "target": "unity"
+    }
   },
   "registry": {
     "catalogs": {
@@ -15747,9 +15750,9 @@
           },
           {
             "id": "eoaOZlpo",
-            "name": "Iron sword",
+            "name": "Iron longsword",
             "type": "weapon",
-            "value": 70,
+            "value": 1100,
             "rarity": "common",
             "quality": "normal",
             "weight": 3,
@@ -15964,7 +15967,7 @@
           },
           {
             "id": "bVnUfJhG",
-            "name": "Iron sword",
+            "name": "Iron longsword",
             "result": "eoaOZlpo",
             "ingredients": {
               "t_ljdckd": 1,
@@ -17985,6 +17988,32 @@
             }
           ]
         },
+        "dialogueLines": [
+          {
+            "id": "dlMaren1",
+            "name": "Maren asks",
+            "speaker": "J-ACrG5t",
+            "text": "The lamp has been dark three winters. Will you help me light it, or let the sea have it?"
+          },
+          {
+            "id": "dlMaren2",
+            "name": "Relight",
+            "speaker": "J-ACrG5t",
+            "after": "dlMaren1",
+            "option": "We relight it.",
+            "text": "Then bring oil from the Guild stores. Hurry.",
+            "choice": "TLXzmcGI"
+          },
+          {
+            "id": "dlMaren3",
+            "name": "Let it fall",
+            "speaker": "J-ACrG5t",
+            "after": "dlMaren1",
+            "option": "Let it fall.",
+            "text": "So be it. The old tower will not miss us.",
+            "choice": "dQmgqTTa"
+          }
+        ],
         "dialogue": {
           "tone": "Plain-spoken, sea-salted, sparing with exposition.",
           "format": "Hub",
@@ -19558,7 +19587,8 @@
             "loadSeconds": 1.5,
             "next": [
               "RQTWe6f7"
-            ]
+            ],
+            "phase": "phase0"
           },
           {
             "id": "ooQjjJC3",
@@ -19570,7 +19600,8 @@
               "M29H6JSJ"
             ],
             "loadSeconds": 0.8,
-            "next": []
+            "next": [],
+            "phase": "phase1"
           },
           {
             "id": "RQTWe6f7",
@@ -19581,7 +19612,8 @@
             "loadSeconds": 0.5,
             "next": [
               "Q4E1Cfja"
-            ]
+            ],
+            "phase": "phase1"
           },
           {
             "id": "Q4E1Cfja",
@@ -19592,7 +19624,8 @@
               "lY-1vNDq"
             ],
             "loadSeconds": 4,
-            "next": []
+            "next": [],
+            "phase": "phase1"
           },
           {
             "id": "H51PpVL8",
@@ -19603,7 +19636,8 @@
               "4yIatbB1"
             ],
             "loadSeconds": 0.3,
-            "next": []
+            "next": [],
+            "phase": "phase2"
           }
         ],
         "classes": [
@@ -19653,7 +19687,7 @@
           },
           {
             "id": "clsPly01",
-            "name": "PlayerController",
+            "name": "CinderPlayerController",
             "kind": "Actor / prefab root",
             "module": "lY-1vNDq",
             "requires": [
@@ -20308,7 +20342,7 @@
       }
     },
     "technical.dataDriven": {
-      "moduleVersion": 2,
+      "moduleVersion": 3,
       "data": {
         "principle": {
           "principle": "Designers change content without code: every item, building, need, recipe, enemy and quest is a data asset with a stable id."
@@ -20316,12 +20350,12 @@
         "formats": [
           {
             "id": "format-so",
-            "name": "ScriptableObject",
-            "editedIn": "Unity Inspector",
+            "name": "Native data asset",
+            "editedIn": "Engine editor",
             "merge": "Merges poorly",
             "loadsAt": "Runtime",
             "moddable": false,
-            "whenToUse": "Content designers edit in Unity with references to sprites and prefabs."
+            "whenToUse": "Content designers edit in the engine editor with references to sprites and prefabs (Unity ScriptableObject, Godot Resource, Unreal Data Asset)."
           },
           {
             "id": "format-json",
@@ -20429,7 +20463,10 @@
             "idPrefix": "enemy.",
             "format": "format-so",
             "source": "Enemies — Combat",
-            "avgSizeKb": 30
+            "avgSizeKb": 30,
+            "fieldMap": [
+              "health ← hp"
+            ]
           },
           {
             "id": "2soy5zgP",
@@ -20566,8 +20603,48 @@
           "format": "Compressed JSON per system, one file per save; ids not references.",
           "versioning": "Save version number with ordered migrations; old saves always load.",
           "autosave": "At every dawn and before entering a boss arena.",
-          "performance": "Under 200 ms on the target PC; written on a background thread."
-        }
+          "performance": "Under 200 ms on the target PC; written on a background thread.",
+          "version": 3,
+          "manualSlots": 3,
+          "autoSlots": 3
+        },
+        "parts": [
+          {
+            "id": "sp1Town0",
+            "name": "Town",
+            "module": "NeFQCRv7",
+            "since": 1,
+            "notes": "Buildings, stockpiles and prices; ids, not references."
+          },
+          {
+            "id": "sp2Npcs0",
+            "name": "Villagers",
+            "module": "M29H6JSJ",
+            "since": 1,
+            "notes": "Each NPC: needs, job, relationships, life stage."
+          },
+          {
+            "id": "sp3Hero0",
+            "name": "Hero",
+            "module": "lY-1vNDq",
+            "since": 1,
+            "notes": "Position, health, inventory, skills."
+          },
+          {
+            "id": "sp4Quest",
+            "name": "Quest log",
+            "module": "lY-1vNDq",
+            "since": 2,
+            "notes": "Finished quests and the choices made."
+          },
+          {
+            "id": "sp5Clock",
+            "name": "World clock",
+            "module": "NeFQCRv7",
+            "since": 3,
+            "notes": "Day, hour and weather; older saves start at dawn of day 1."
+          }
+        ]
       }
     },
     "technical.ai": {
@@ -21475,14 +21552,20 @@
             "unit": "h",
             "target": 4,
             "current": 5.2,
-            "notes": "Too long: gathering is slow."
+            "notes": "Too long: gathering is slow.",
+            "key": "progress.act1_hours",
+            "min": 3,
+            "max": 5
           },
           {
             "id": "wR5qfmED",
             "name": "Deaths per hour (Medium)",
             "unit": "deaths",
             "target": 0.5,
-            "current": 0.7
+            "current": 0.7,
+            "key": "combat.deaths_per_hour",
+            "min": 0.3,
+            "max": 0.8
           },
           {
             "id": "l-gcFLmL",
@@ -21490,7 +21573,20 @@
             "unit": "%",
             "target": 5,
             "current": 12,
-            "notes": "Farms too slow in winter."
+            "notes": "Farms too slow in winter.",
+            "key": "town.starved_first_winter_pct",
+            "min": 0,
+            "max": 8
+          },
+          {
+            "id": "mTtk0001",
+            "name": "Time to kill (mean)",
+            "unit": "s",
+            "target": 5,
+            "min": 3,
+            "max": 8,
+            "key": "enemy_killed.seconds",
+            "notes": "From the enemy_killed telemetry event."
           }
         ],
         "changes": [
@@ -21507,6 +21603,61 @@
             "date": "2026-11-16",
             "reason": "Starvation above target.",
             "impact": "Starved share expected under 8 %."
+          }
+        ],
+        "checks": [
+          {
+            "id": "chkTough1",
+            "name": "Enemy toughness",
+            "schema": "VOS_sAP0",
+            "expr": "health / damage",
+            "min": 5,
+            "max": 20,
+            "severity": "Error",
+            "notes": "Hits an enemy takes per point of damage it deals: below 5 enemies are glass cannons, above 20 damage sponges."
+          },
+          {
+            "id": "chkHits01",
+            "name": "Hits to kill with a 40-damage weapon",
+            "schema": "VOS_sAP0",
+            "expr": "ceil(health / 40)",
+            "min": 1,
+            "max": 25,
+            "severity": "Warning",
+            "notes": "Late wardens are meant to outgrow a mid-game weapon; a warning, not an error."
+          },
+          {
+            "id": "chkValue1",
+            "name": "Item value",
+            "schema": "UgNzlgZV",
+            "expr": "value",
+            "min": 1,
+            "max": 100,
+            "severity": "Error",
+            "notes": "Shop prices are value × trade margin; above 100 the early economy breaks."
+          }
+        ],
+        "telemetry": [
+          {
+            "id": "telKill01",
+            "name": "Enemy killed",
+            "key": "enemy_killed",
+            "params": "enemy: Enemy, seconds: float, biome: string",
+            "notes": "When an enemy dies to the player; seconds from the first hit."
+          },
+          {
+            "id": "telDeath1",
+            "name": "Player died",
+            "key": "player_died",
+            "params": "enemy: Enemy, biome: string, day: int",
+            "notes": "Every player death, with what killed them."
+          },
+          {
+            "id": "telStarv1",
+            "name": "Townsperson starved",
+            "key": "npc_starved",
+            "params": "npcId, day: int",
+            "notes": "When a townsperson dies of hunger."
           }
         ]
       }

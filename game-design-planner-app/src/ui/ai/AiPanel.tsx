@@ -5,7 +5,8 @@ import { buildContext, type ContextScope } from '../../core/ai/context'
 import { buildIndex, loadEmbeddedDocs, projectDocs, searchIndex, type DocFile } from '../../core/ai/docsIndex'
 import { parseFindings, type Finding } from '../../core/ai/findings'
 import { TASKS, buildPrompt, type TaskId } from '../../core/ai/prompts'
-import { applyDiff, buildDiff, parseProposal, type DiffItem } from '../../core/ai/proposals'
+import { applyDiff, buildDiff, editableValue, parseProposal, reviseDiffItem, type DiffItem } from '../../core/ai/proposals'
+import { EXTENSION_POINTS, codeContext, guardCodeDiff, guardPrototypeDiff, prototypeContext, prototypeGaps, type PrototypeGap } from '../../core/ai/prototypeAssist'
 import { currentConfig, estimateRequest, runAi, type RunHandle } from '../../core/ai/run'
 import { useAiSession } from '../../core/ai/session'
 import { AiError, type ChatMessage } from '../../core/ai/types'
@@ -76,6 +77,9 @@ export function AiPanel({
   const [findings, setFindings] = useState<Finding[] | null>(null)
   const [sources, setSources] = useState<string[]>([])
   const [applied, setApplied] = useState('')
+  const [gaps, setGaps] = useState<PrototypeGap[]>([])
+  const [extensionPoint, setExtensionPoint] = useState<string>(EXTENSION_POINTS[0].id)
+  const [editing, setEditing] = useState<{ index: number; text: string; error: string } | null>(null)
   const run = useRef<RunHandle | null>(null)
 
   const mod = getModule(docId)
@@ -87,10 +91,10 @@ export function AiPanel({
   const resetResult = () => { setPrepared(null); setOutput(''); setError(''); setDiff(null); setFindings(null); setSources([]); setApplied('') }
   // Any change of inputs invalidates the previewed payload, so what is sent is always what was shown.
   /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => { setPrepared(null) }, [task, scope, docIds, includeRef, instruction, count, mode, toLang, entityId, src, docId, sectionId, step])
+  useEffect(() => { setPrepared(null) }, [task, scope, docIds, includeRef, instruction, count, mode, toLang, entityId, src, docId, sectionId, step, extensionPoint])
   useEffect(() => { if (hintRequest) { setTask('hint'); resetResult() } }, [hintRequest])
   useEffect(() => {
-    const defaults: Record<TaskId, Scope> = { chat: 'section', generate: 'document', rewrite: 'section', review: 'document', formula: 'document', summary: 'document', docs: 'none', hint: 'section' }
+    const defaults: Record<TaskId, Scope> = { chat: 'section', generate: 'document', rewrite: 'section', review: 'document', formula: 'document', summary: 'document', docs: 'none', hint: 'section', prototype: 'none', code: 'none' }
     const d = defaults[task]
     setScope(home && (d === 'section' || d === 'document') ? 'project' : d)
   }, [task, home])
@@ -105,7 +109,14 @@ export function AiPanel({
     setError('')
     try {
       let context: string | undefined
-      if (scope !== 'none' && task !== 'docs') {
+      // The prototype and code tasks send only their own, fixed data — never the general context.
+      if (task === 'prototype') {
+        const found = prototypeGaps(project)
+        if (!found.length) throw new AiError('invalid', t('ai.noGaps'))
+        setGaps(found)
+        context = prototypeContext(project, found)
+      } else if (task === 'code') context = codeContext(extensionPoint)
+      else if (scope !== 'none' && task !== 'docs') {
         context = buildContext(project, { mode: scope, docId, sectionId, docIds, includeReferenced: includeRef }, cfg.settings.maxContextChars).text
       }
       let docsExcerpts: string | undefined
@@ -136,14 +147,36 @@ export function AiPanel({
     }
   }
 
+  // The two game-generation tasks may only change what they offered (prototypeAssist.ts); a refused item stays visible with its reason.
+  const guard = (d: DiffItem[]) => (task === 'prototype' ? guardPrototypeDiff(d, gaps) : task === 'code' ? guardCodeDiff(d) : d)
+
+  const saveEdit = () => {
+    if (!diff || !editing) return
+    let value: unknown
+    try {
+      value = JSON.parse(editing.text)
+    } catch {
+      setEditing({ ...editing, error: t('ai.editInvalid') })
+      return
+    }
+    const item = diff.find((d) => d.index === editing.index)
+    if (!item) return
+    const revised = guard([reviseDiffItem(useStore.getState().project, item, value)])[0]
+    setDiff(diff.map((d) => (d.index === item.index ? revised : d)))
+    const n = new Set(picked)
+    if (revised.error) n.delete(item.index)
+    setPicked(n)
+    setEditing(null)
+  }
+
   const est = useMemo(() => (prepared ? estimateRequest({ system: prepared.system, messages: prepared.messages, json: prepared.json }) : null), [prepared])
 
   const finish = async (text: string, p: Prepared, retried: boolean): Promise<void> => {
-    const proposalTask = task === 'generate' || task === 'rewrite' || task === 'formula'
+    const proposalTask = task === 'generate' || task === 'rewrite' || task === 'formula' || task === 'prototype' || task === 'code'
     if (proposalTask) {
       const r = parseProposal(text)
       if (r.ok) {
-        const d = buildDiff(useStore.getState().project, r.proposal)
+        const d = guard(buildDiff(useStore.getState().project, r.proposal))
         setDiff(d); setSummary(r.proposal.summary)
         setPicked(new Set(d.filter((x) => !x.error).map((x) => x.index)))
         return
@@ -225,7 +258,14 @@ export function AiPanel({
       </select>
       {needsSection && !sectionOk && <p className="error-text">{t(task === 'formula' ? 'ai.needFormulaSection' : 'ai.needCollection')}</p>}
 
-      {task !== 'docs' && (
+      {task === 'prototype' && <p className="muted">{t('ai.prototypeHint')}</p>}
+      {task === 'code' && (
+        <>
+          <label className="ai-row">{t('ai.extensionPoint')} <select aria-label={t('ai.extensionPoint')} value={extensionPoint} onChange={(e) => setExtensionPoint(e.target.value)}>{EXTENSION_POINTS.map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}</select></label>
+          <p className="muted">{t('ai.codeHint')}</p>
+        </>
+      )}
+      {task !== 'docs' && task !== 'prototype' && task !== 'code' && (
         <fieldset className="ai-fieldset">
           <legend>{t('ai.context')}</legend>
           <select value={scope} onChange={(e) => setScope(e.target.value as Scope)}>
@@ -330,6 +370,15 @@ export function AiPanel({
                   {d.after !== undefined && <div className="diff-new">+ {fmt(d.after)}</div>}
                   {d.warnings.map((w) => <div key={w} className="muted">⚠ {w}</div>)}
                   {d.error && <div className="error-text">✖ {d.error}</div>}
+                  {editing?.index === d.index ? (
+                    <div className="ai-edit">
+                      <textarea rows={6} aria-label={`${t('ai.edit')}: ${d.title}`} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value, error: '' })} />
+                      {editing.error && <div className="error-text">{editing.error}</div>}
+                      <button className="small" onClick={saveEdit}>OK</button> <button className="small" onClick={() => setEditing(null)}>{t('ai.cancel')}</button>
+                    </div>
+                  ) : (
+                    editableValue(d) !== undefined && <button className="small" onClick={() => setEditing({ index: d.index, text: JSON.stringify(editableValue(d), null, 1), error: '' })}>{t('ai.edit')}</button>
+                  )}
                 </div>
               </li>
             ))}

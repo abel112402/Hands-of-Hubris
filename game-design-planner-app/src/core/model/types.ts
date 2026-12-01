@@ -91,6 +91,8 @@ export type CollectionView =
   | { kind: 'dataReadiness' }
   | { kind: 'dataLoadPlan' }
   | { kind: 'engineExport' }
+  | { kind: 'balanceMeasured' }
+  | { kind: 'balanceChecks' }
   | { kind: 'depletion' }
   | { kind: 'levelCurve' }
   | { kind: 'skillTree' }
@@ -364,6 +366,8 @@ export interface EngineSettings {
   target?: string
   /** Last engine report (core/engine/report StoredReport); validated when read, so it is typed loosely here. */
   report?: unknown
+  /** Prototype systems a person checked by hand, and on which export (core/engine/readiness). */
+  verified?: unknown
 }
 
 export interface Project {

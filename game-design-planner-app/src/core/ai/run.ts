@@ -30,6 +30,8 @@ export function runAi(input: RunInput, onText: (full: string) => void, opts: { o
     const { settings, provider, model } = currentConfig()
     const key = getKey(provider)
     if (!key) throw new AiError('config', 'No API key set for the selected provider')
+    // Offline: nothing is sent; the planner and its exports work as before.
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new AiError('offline', 'No network connection')
     const est = estimateRequest(input)
     if (!est.budget.ok && !opts.overrideBudget) throw new AiError('budget', 'Budget limit reached')
     const req: AiRequest = { model, system: input.system, messages: input.messages, maxOutputTokens: est.maxOut, json: input.json }
